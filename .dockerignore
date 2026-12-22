@@ -1,0 +1,6 @@
+*
+!public
+!public/**
+public/dist
+!server.js
+!package*.json

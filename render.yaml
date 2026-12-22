@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: bassoon-barrage
+    runtime: docker
+    plan: free
+    healthCheckPath: /health

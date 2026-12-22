@@ -1,0 +1,31 @@
+# 从谱面到舞台
+
+## 编配
+
+public/score.js 的 song 接受标题、每分钟四分拍数和两条空格分隔的声部字符串。先长号后巴松。例子 `F3/2/0.85 -/0.5 E3/1.5` 表示两拍 F3、半拍休止、一拍半 E3，首音力度为 0.85。默认一拍，默认力度随小节重心变化。音名使用升号、中央 C 记作 C4。累加得到起止拍，声部总长必须相同。进阶巴松在每八拍边界起音以及休止后起音时吐音。扩曲只需追加歌曲并复测音域与密度。单采样裁为四秒，写更长持续音前需要延长音源或设计循环。
+
+《小星星》先由巴松高音奏主题，长号做和声。中间两个重复乐句交换主从，长号在 G3、F3、E3、D3 下行，巴松用低音支撑，休止错开。最后长号高音再现。另两首采用领奏交替、短句模仿和原旋律的附点与八分节奏。三首旋律分别源于法国传统曲 Ah! vous dirai-je, maman、贝多芬第九交响曲终乐章、法国传统轮唱 Frère Jacques，均依公版曲调重新编配，未使用现代录音或他人编配谱。
+
+## 模型和统计
+
+public/game.js 是 120 Hz 的共享状态机。乐谱决定何时发声，输入决定所选区域或八度，物理状态决定音高和接触。NPC 读取乐谱、下一次移动和可见威胁，通过 input 切换相同的控制目标。可向 player 注入随机源做回归。
+
+按降 B 次中音长号一把基音 B♭1，取第二至六、第八和第九泛音，近似为 MIDI 46、53、58、62、65、70、72。偏低较多的第七泛音未用。每伸一把降低一个平均律半音。由一把泛音减目标音再加一，筛出 1–7 的合法把位。与 [Yamaha 把位资料](https://www.yamaha.com/en/musical_instrument_guide/trombone/play/play002.html) 的常用把位及[图表](https://www.yamaha.com/en/musical_instrument_guide/common/images/trombone/fingering.pdf)对照，额外选择按泛音推导。没有模拟每把的微调、补偿管和嘴唇修音。分区优先合法且距离近的目标，非法区选目标偏差最小者。选定目的把位对应的最近泛音后，根据真实滑管位置连续变调。最大速度每秒 16 把，加减速按制动距离控制。巴松保留音级，按 C2 至 B4 的三组切换八度。
+
+滑管前缘与头部使用舞台侧投影近似。向外速度大于每秒一把才触发，重叠不重复累计，必须退出至 4.1 把以内并待受惊结束才能再次触发。低头动作分下探、停留、回升，用同一 depth 控制画面和判定。击中产生 0.47 秒受惊，开头短暂破音，随后断音。热度随击中累积、随时间衰减。指挥和观众分别平滑跟随两声部当下错误占比，反应速度不同。
+
+- 各声部正确率按非休止时长扣除错音与断音。音差容限 35 音分。滑管经过中间音高也计入。两声部等权平均。结算错音、断音为两声部人秒之和，可大于曲长。遇袭损失是受惊期间巴松错误的人秒，可能与已有错误重叠。
+- 无损攻击从连续向外运动开始到停稳，必须击中且期间长号无错误。反向打断不追认。无损闪避从空格开始至恢复或曲终，必须避开滑管且期间巴松未损失发音。休止不产生错误。关系评价取决于真实击中与躲避，独立于合奏等级。
+
+## 运行架构
+
+server.js 提供同源 HTTP 与 WebSocket。五次探测选择最低往返样本估计偏移，服务器下发未来起点并以约 30 Hz 发布权威快照。客户端用约 65 ms 缓冲和本地固定步补齐采样间隙，最多外推 180 ms，碰撞与终局等待服务器确认。没有输入回滚。跨洲或高抖动连接会降低闪避成功率。房间码为短时邀请，非身份验证。面向朋友的小型部署，公开大规模运营前需增加入口限流、容量管理和共享房间存储。
+
+public/audio.js 在本地解码采样，根据实际音高调整播放倍率和声像，起音包络、换音释放及混响在 Web Audio 图上完成。预备拍、击中、掌声另行合成。public/main.js 管理键盘、房间、时钟与评价，roll.js 画谱带，renderer.js 在 Worker 内驱动 stage.js。固定剧院按机位缓存，人物与器械每帧重新摆姿。游戏不读取验收录音。
+
+## 资源
+
+- [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) 的 Brass/Tenor Trombone/sus 与 Woodwinds/Bassoon/sus，取 v2_1。录制 Sam Gossner、Simon Dalzell，剪辑 Elan Hickler/Soundemote。见 [CC0](VSCO-LICENSE)。核对频谱后将源文件八度号加一并换算 MIDI 数字。截取前四秒、单声道、32 kHz、按稳定段约 −21 dB RMS 调整，MP3 80 kbps。文件前缀 T、B 对应两声部。
+- 标题取自 [Ma Shan Zheng](https://github.com/google/fonts/tree/main/ofl/mashanzheng)，按标题字符裁为 WOFF2，见 [OFL](FONT-LICENSE)。其他中文使用系统字体。
+- Three.js 按 [MIT](THREE-LICENSE) 分发。客户端许可合并在 /credits.txt。其他依赖的许可随 npm 包提供。
+- 人物、服装、乐器、灯光、贴图和界面为本项目程序化制作。结构参考 Yamaha [长号](https://www.yamaha.com/en/musical_instrument_guide/trombone/structure/)、[巴松](https://www.yamaha.com/en/musical_instrument_guide/bassoon/structure/)及[坐姿](https://www.yamaha.com/en/musical_instrument_guide/bassoon/play/)。为侧视可读性夸张头身和滑管行程。没有复用参考游戏素材。
