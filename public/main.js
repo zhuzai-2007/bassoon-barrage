@@ -469,11 +469,13 @@ function result() {
   const remark =
     avg < 0.62
       ? '指挥请求将这首曲子列为禁曲。'
-      : s.hit >= 2
-        ? '音乐上配合默契，其他方面建议重新排座。'
-        : s.perfect
-          ? '休止符战神，哨片比开场时更干净。'
-          : '掌声献给两位，滑管请小心收好。'
+      : avg < 0.8
+        ? '谱子上没有标注自由发挥。'
+        : s.hit >= 2
+          ? '音乐上配合默契，其他方面建议重新排座。'
+          : s.perfect
+            ? '休止符战神，哨片比开场时更干净。'
+            : '掌声献给两位，滑管请小心收好。'
   const row = (a, b) => '<div class="row">' + a + '<strong>' + b + '</strong></div>'
   screen(
     'result',

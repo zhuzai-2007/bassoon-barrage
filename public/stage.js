@@ -336,13 +336,13 @@ function musician(scene, r, x, z) {
       b = rod(sleeve, outfit, [0, 0, 0], [0, 1, 0], 0.093)
     const elbow = ball(sleeve, outfit, 0, 0, 0, 0.11, 0.11, 0.11)
     const cuff = rod(sleeve, ivory, [0, 0, 0], [0, 1, 0], 0.092)
-    limbs.push((pt, stand) => {
+    limbs.push((pt, stand, dip = 0) => {
       const side = r === 2 ? -1 : 1
-      const shoulder = [d * 0.22, 0.661, -d * 0.23 * side]
+      const shoulder = [d * 0.22 + 0.42 * dip, 0.661 - 0.38 * dip, -d * 0.23 * side]
       const mid = [
         (pt[0] + shoulder[0]) * 0.46 - 0.1 * side,
-        (pt[1] + 0.65) * 0.5 - Math.max(0.04, 0.345 - 0.18 * Math.abs(pt[0])),
-        -d * 0.38 * side,
+        (pt[1] + shoulder[1]) * 0.5 - Math.max(0.04, 0.345 - 0.18 * Math.abs(pt[0])),
+        -d * 0.38 * side + 0.29 * pt[2] * dip,
       ]
       line(a, shoulder, mid, 0.112)
       line(b, mid, pt, 0.091)
@@ -514,7 +514,7 @@ export function stage(canvas) {
   desk.rotation.z = -0.45
   for (let i = 0; i < 2; i++)
     box(stand, ivory, 0.015, 1.32, i * 0.29 - 0.145, 0.42, 0.035, 0.284).rotation.z = -0.45
-  const cup = group(b.upper, 0.84, 0.239, 0.21)
+  const cup = group(b.upper, 1.09, 0.33, 0.21)
   rod(cup, 0x46aab5, [0, -0.18, 0], [0, 0, 0], 0.106)
   ring(cup, ivory, 0, 0, 0, 0.107, 0.014).rotation.x = pi / 2
   rod(cup, ink, [0, -0.7, 0], [0, -0.189, 0], 0.019)
@@ -574,17 +574,17 @@ export function stage(canvas) {
       anger = s.anger
     const slide = reach(s.pos) - 1.21
     const ty = 1.288 + sin(phase) * 0.012,
-      by = 1.086 + sin(phase + 0.25) * 0.021 - 0.94 * duck + 0.12 * kick
+      by = 1.086 + sin(phase + 0.25) * 0.021 - 0.68 * duck + 0.12 * kick
     const lean = sin(phase * 0.5) * 0.022
     for (const [i, m] of [t, b, c].entries()) {
       const master = i === 2
       const mood = master ? anger : i ? s.heat : slide * 0.31
-      const x = i === 1 ? 0.29 * duck + 0.18 * kick : master ? 0.064 * sin(phase) : 0
+      const x = i === 1 ? 0.55 * duck + 0.18 * kick : master ? 0.064 * sin(phase) : 0
       const y = master ? 1.128 + 0.064 * cos(phase) * (1 + anger) : i ? by : ty
       m.upper.position.y = 0.78 + (master ? 0.41 : 0.53 * standUp)
       m.upper.rotation.z = master ? lean - anger * 0.15 : -nod * 0.58
-      m.body.rotation.z = lean - (i === 1 ? duck * 0.78 : master ? 0 : slide * 0.164)
-      m.head.position.set(x, y, 0)
+      m.body.rotation.z = lean - (i === 1 ? duck * 1.05 : master ? 0 : slide * 0.164)
+      m.head.position.set(x, y, i === 1 ? 0.24 * duck : 0)
       m.head.rotation.set(
         i === 1 ? duck * 0.6 - kick * 0.32 : lean,
         master ? -1.09 + anger * 0.57 : i ? 1 - 0.78 * kick : 1.08,
@@ -604,25 +604,18 @@ export function stage(canvas) {
     horn.slide.position.x = slide
     t.limbs[0]([0.588, ty - 0.22, 0.048], standUp)
     t.limbs[1]([0.545 + slide, ty - 0.278, 0.232], standUp)
-    const reedX = 0.39 + 0.45 * duck,
-      reedY = by - 0.218 + 0.28 * duck
-    bass.rotation.z = 0.19 + 0.86 * duck
-    const a = bass.rotation.z
-    bass.position.set(
-      reedX + 0.648 * cos(a) + 0.039 * sin(a),
-      reedY + 0.648 * sin(a) - 0.039 * cos(a),
-      0.221,
-    )
+    const reedX = 0.39 + 0.7 * duck,
+      reedY = by - 0.218 + 0.1 * duck
+    // Pivot the instrument about the reed, carrying both hand anchors with it.
+    bass.rotation.set(0, 1.39 * duck, 0.19 + 0.7 * duck)
+    bass.position
+      .set(reedX, reedY, 0.221)
+      .sub(new V(-0.648, 0.039, 0).applyQuaternion(bass.quaternion))
     for (let j = 0; j < 2; j++) {
-      const len = j ? 0.85 : 0.395
-      b.limbs[j](
-        [
-          bass.position.x + sin(a) * len - 0.076,
-          bass.position.y - cos(a) * len,
-          0.27 + 0.019 * sin(phase * 2 + j),
-        ],
-        standUp,
-      )
+      const grip = new V(-0.076, j ? -0.85 : -0.395, 0.05 + 0.019 * sin(phase * 2 + j))
+        .applyQuaternion(bass.quaternion)
+        .add(bass.position)
+      b.limbs[j](grip.toArray(), standUp, duck)
     }
     const amp = 0.187 + 0.189 * anger
     stick.position.set(-0.62 + 0.109 * sin(phase), 0.85 - amp * cos(phase), 0.29)
@@ -650,8 +643,8 @@ export function stage(canvas) {
     })
     drops.forEach((o, i) => {
       o.position.set(
-        0.84 + 0.19 * cos(i * 9) * duck,
-        0.26 + sin(duck * pi) * (0.11 + 0.055 * i),
+        1.09 + 0.19 * cos(i * 9) * duck,
+        0.34 + sin(duck * pi) * (0.11 + 0.055 * i),
         0.35,
       )
       o.visible = duck > 0 && duck < 1

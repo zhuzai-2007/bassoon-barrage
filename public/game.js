@@ -114,7 +114,7 @@ export function step(s, music) {
   advanceSlide(s, p)
   // A moving bow crosses the upright silhouette. A lowered head clears the lower rail.
   const dx = center - reach(s.pos),
-    dy = Math.max(0, depth(s) * 0.94 - 0.12)
+    dy = Math.max(0, depth(s) * 0.68 - 0.12)
   const contact = s.armed && s.speed > 1 && dx <= radius && s.beat >= 0
   if (contact) {
     s.armed = false
