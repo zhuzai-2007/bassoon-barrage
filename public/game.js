@@ -5,14 +5,14 @@ export const near=(arr,x)=>arr.reduce((a,b)=>Math.abs(b-x)<Math.abs(a-x)?b:a)
 export const depth=s=>s.duck<0?0:Math.min(1,s.duck/.16,(.63-s.duck)/.2)
 export const reach=p=>1.21+.189*(p-1)
 export const center=2.55, radius=.45
-export function initial(adv=false,lead=4){
- return {tick:0,beat:-lead,lead,adv,keys:[0,1],pos:1,speed:0,pending:false,armed:false,stroke:false,clean:true,duck:-1,dodged:false,dry:true,shock:0,heat:0,peak:0,anger:0,crowd:0,hit:0,avoid:0,safe:0,perfect:0,loss:0,egg:0,flight:0,notes:[-1,-1],pitch:[0,0],partial:53,total:[0,0],bad:[0,0],cut:[0,0],done:false}
+export function initial(adv=false,lead=4,manual=false){
+ return {manual,tongueAt:-Infinity,waiting:false,tick:0,beat:-lead,lead,adv,keys:[0,1],pos:1,speed:0,pending:false,armed:false,stroke:false,clean:true,duck:-1,dodged:false,dry:true,shock:0,heat:0,peak:0,anger:0,crowd:0,hit:0,avoid:0,safe:0,perfect:0,loss:0,egg:0,flight:0,notes:[-1,-1],pitch:[0,0],partial:53,total:[0,0],bad:[0,0],cut:[0,0],done:false}
 }
 export function input(s,r,k){
  if(s.done||!Number.isInteger(k))return
  if(r&&k===3){
  if(s.duck<0&&s.shock<=0){s.duck=0;s.dry=true;s.dodged=false}
- }else s.keys[r]=clamp(k,0,r?2:s.adv?6:3)
+ }else {s.keys[r]=clamp(k,0,r?2:s.adv?6:3);if(r)s.tongueAt=s.tick}
 }
 export function target(s,m){
  if(s.adv)return s.keys[0]+1
@@ -65,7 +65,10 @@ export function step(s,music){
  }
  const t=m?s.partial-s.pos+1:0
  const bass=b?b%12+36+12*s.keys[1]:0
- s.pitch=[t,!b?0:s.shock>.37?bass+7+4*(s.shock-.37):s.shock||s.duck>=0?0:bass]
+ // Phrase accents can be prepared 230 ms early. Missing one mutes that note
+ // until the performer articulates again, never the rest of the phrase.
+ s.waiting=s.manual&&notes[1]?.tongue&&s.tongueAt/hz<(notes[1].at+s.lead)*60/music.bpm-.23
+ s.pitch=[t,!b||s.waiting?0:s.shock>.37?bass+7+4*(s.shock-.37):s.shock||s.duck>=0?0:bass]
  let errors=0
  for(let r=0;r<2;r++){
  const n=notes[r]
@@ -108,13 +111,13 @@ export function player(r,style=1,random=Math.random){
  const opts=positions(aim?.m)
  const next=positions(part[i+1]?.m)
  const long=opts.at(-1)
- const prank=style&&long>=6&&(opts.length===1||random()<(next[0]<=2?.44:.85))
+ const prank=style&&long>=6&&(opts.length===1||!n.m||random()<(next[0]<=2?.28:.58))
  const pos=prank?long:opts[0]||1
  key=lane(pos,s.adv)
- if(n.m)action-=Math.min(.16,Math.abs(s.pos-pos)*.032)
+ if(n.m&&part[i-1]?.m)action-=Math.min(.16,Math.abs(s.pos-pos)*.032)
  }
  }
- if(now>=action&&s.keys[r]!==key){input(s,r,key);action=Infinity}
+ if(now>=action&&(s.keys[r]!==key||(r&&s.manual&&n.tongue))){input(s,r,key);action=Infinity}
  if(!r)return
  if(s.pos<=4.1&&s.speed<=0){seen=false;react=0}
  if(!seen&&s.speed>0&&s.keys[0]>=(s.adv?5:3)){

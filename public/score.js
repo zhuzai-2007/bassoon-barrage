@@ -9,13 +9,13 @@ export const tracks=(m,role,adv)=>!m?[]:role? [Math.floor(m/12)-3]: [...new Set(
 // Space separated notes, duration in quarter beats, optional dynamics after /.
 export function song(title,bpm,t,b){
  const parts=[t,b].map((str,r)=>{
- let at=0
+ let at=0,partRest=false
  return str.trim().split(/\s+/).map((token,i)=>{
  const [name,length="1",v]=token.split("/")
  const m=name==="-"?0:12*(+name.slice(-1)+1)+names.indexOf(name.slice(0,-1))
  if(m&&(!r&&!positions(m).length||r&&(m<36||m>71)))throw Error(token)
- const n={i,m,at,end:at+Number(length),v:Number(v|| (at%4===0?1:at%2===0?.9:.8))}
- at=n.end;return n
+ const n={i,m,at,tongue:!!(r&&m&&(at%8===0||partRest)),end:at+Number(length),v:Number(v|| (at%4===0?1:at%2===0?.9:.8))}
+ partRest=!m;at=n.end;return n
  })
  })
  const beats=parts[0].at(-1).end

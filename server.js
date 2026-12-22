@@ -10,7 +10,7 @@ const server=http.createServer(async(req,res)=>{
  if(path==='/health'){res.end('ready');return}
  const f=path==='/'?'index.html':path.slice(1)
  try{
- if(!/^(index.html|style.css|dist\/game.js|snd\/[BT]\d+.mp3|title.woff2)$/.test(f))throw Error()
+ if(!/^(index.html|style.css|dist\/(game|renderer)\.js|snd\/[BT]\d+.mp3|title.woff2)$/.test(f))throw Error()
  const data=await readFile('public/'+f)
  res.setHeader('Content-Type',mime[f.split('.').pop()])
  res.end(data)
@@ -19,13 +19,13 @@ const server=http.createServer(async(req,res)=>{
 const rooms=new Map(),now=()=>performance.now()
 const send=(ws,d)=>{if(ws?.readyState===1&&ws.bufferedAmount<65536)ws.send(JSON.stringify(d))}
 function info(room){
- const {code,song,ready,adv,peers}=room
- peers.forEach((ws,you)=>send(ws,{code,song,ready,adv,you,full:!!peers[0]&&!!peers[1]}))
+ const {code,song,ready,adv,manual,peers}=room
+ peers.forEach((ws,you)=>send(ws,{code,song,ready,adv,manual,you,full:!!peers[0]&&!!peers[1]}))
 }
 function all(room,data){room.peers.forEach(w=>send(w,data))}
 const wss=new WebSocketServer({server,maxPayload:512})
 wss.on('connection',(ws,req)=>{
- if(req.headers.origin&&new URL(req.headers.origin,'http://localhost').host!==req.headers.host)return ws.close()
+ if(req.headers.origin&&URL.parse(req.headers.origin)?.host!==req.headers.host)return ws.close()
  let room,quota=0,alive=true
  ws.on('pong',()=>alive=true)
  const timer=setInterval(()=>{if(!alive)return ws.terminate();alive=false;ws.ping();quota=0},6000)
@@ -40,7 +40,7 @@ wss.on('connection',(ws,req)=>{
  let code
  do{code=String(randomInt(100000,1000000))}while(rooms.has(code))
  const r=msg.role===1?1:0
- room={code,peers:[null,null],ready:[false,false],adv:false,song:songs[msg.song]?Number(msg.song):0}
+ room={code,peers:[null,null],ready:[false,false],adv:false,manual:false,song:Number.isInteger(msg.song)&&songs[msg.song]?msg.song:0}
  room.peers[r]=ws;rooms.set(code,room)
  }else{
  const q=rooms.get(msg.join)
@@ -55,13 +55,14 @@ wss.on('connection',(ws,req)=>{
  if(msg.quit){room.state=null;room.ready=[false,false];all(room,{stop:'演出已取消'});info(room)}
  return
  }
- if(msg.swap&&!room.ready.some(Boolean)){room.peers.reverse();room.adv=false}
+ if(msg.swap&&!room.ready.some(Boolean)){room.peers.reverse();room.adv=false;room.manual=false}
  if(Number.isInteger(msg.song)&&songs[msg.song]&&!room.ready.some(Boolean))room.song=msg.song
+ if(r&&typeof msg.manual==='boolean'&&!room.ready[1])room.manual=msg.manual
  if(!r&&typeof msg.adv==='boolean'&&!room.ready[0])room.adv=msg.adv
  if(typeof msg.ready==='boolean'&&room.peers.every(Boolean))room.ready[r]=msg.ready
  if(room.ready.every(Boolean)){
- room.start=now()+450;room.state=initial(room.adv)
- all(room,{start:room.start,song:room.song,adv:room.adv})
+ room.start=now()+450;room.state=initial(room.adv,4,room.manual)
+ all(room,{start:room.start,song:room.song,adv:room.adv,manual:room.manual})
  }else info(room)
  })
  ws.on('close',()=>{

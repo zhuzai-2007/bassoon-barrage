@@ -13,9 +13,9 @@ const metal=(color)=>new T.MeshPhongMaterial({color,specular:0xffefbb,shininess:
 const gold=metal(0xf6a92c),brass=metal(0xffd563),silver=metal(0xadb8c8)
 function add(parent,obj,x=0,y=0,z=0){parent.add(obj);obj.position.set(x,y,z);return obj}
 function group(p,...xyz){return add(p,new T.Group(),...xyz)}
-const sphere=new T.SphereGeometry(1,20,14),cube=new T.BoxGeometry(),bar=new T.CylinderGeometry(1,1,1,12)
+const small=new T.SphereGeometry(1,9,7),sphere=new T.SphereGeometry(1,16,11),cube=new T.BoxGeometry(),bar=new T.CylinderGeometry(1,1,1,12)
 function shape(p,g,c,x,y,z,a=1,b=1,d=1){const o=add(p,new T.Mesh(g,paint(c)),x,y,z);o.scale.set(a,b,d);return o}
-const ball=(p,c,...args)=>shape(p,sphere,c,...args)
+const ball=(p,c,...args)=>shape(p,args[3]<.11?small:sphere,c,...args)
 const box=(p,c,...args)=>shape(p,cube,c,...args)
 function line(o,a,b,r){
  const v=new V(...b).sub(new V(...a))
@@ -34,14 +34,14 @@ function bake(p){
  const inv=p.matrixWorld.clone().invert(),batches=new Map()
  p.traverse(o=>{if(o.isMesh){
  const gs=batches.get(o.material)||[]
- gs.push(o.geometry.toNonIndexed().applyMatrix4(new T.Matrix4().multiplyMatrices(inv,o.matrixWorld)))
+ gs.push(o.geometry.clone().applyMatrix4(new T.Matrix4().multiplyMatrices(inv,o.matrixWorld)))
  batches.set(o.material,gs)
  }})
  p.clear()
  for(const [m,gs] of batches)p.add(new T.Mesh(mergeGeometries(gs),m))
 }
 function texture(draw){
- const el=document.createElement('canvas');el.width=el.height=512
+ const el=typeof document==='undefined'?new OffscreenCanvas(512,512):document.createElement('canvas');el.width=el.height=512
  draw(el.getContext('2d'))
  const map=new T.CanvasTexture(el);map.colorSpace=T.SRGBColorSpace;return map
 }
@@ -65,7 +65,7 @@ function hall(scene){
  })
  wood.wrapS=wood.wrapT=T.RepeatWrapping;wood.repeat.set(4,4)
  box(bg,new T.MeshPhongMaterial({map:wood}),0,-.055,0,22,.1,14)
- for(let i=-34;i<=34;i++){
+ for(let i=-23;i<=23;i++){
  const x=i*.3
  ball(bg,i%2?0x7d122d:0x921534,x,2.8,-3.1,.195,6,.28)
  if(Math.abs(i)>11&&Math.abs(i)<19){
@@ -258,13 +258,25 @@ function bassoon(p){
  bake(body);return g
 }
 export function stage(canvas){
- const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false})
+ const probe=canvas.getContext('webgl2',{antialias:true,alpha:false})
+ const ext=probe?.getExtension('WEBGL_debug_renderer_info')
+ const software=ext&&/swiftshader|llvmpipe/i.test(probe.getParameter(ext.UNMASKED_RENDERER_WEBGL))
+ 
+ const renderer=new T.WebGLRenderer({canvas,context:probe,alpha:false})
  const scene=new T.Scene(),camera=new T.OrthographicCamera(-4,4,2,-2,.1,45)
  scene.background=new T.Color(0x400f20)
  scene.add(new T.HemisphereLight(0xffeacd,0xed87a5,1.38))
  const key=add(scene,new T.DirectionalLight(0xffecbe,2.09),3,6,4)
  add(scene,new T.DirectionalLight(0xff9d50,2.78),-3,4,-3)
- const crowd=hall(scene)
+ // Render the architecture once per camera framing. Keep the public and musicians live.
+ const hallScene=new T.Scene()
+ hallScene.background=scene.background
+ scene.children.forEach(light=>hallScene.add(light.clone()))
+ const crowd=hall(hallScene)
+ crowd.forEach(p=>scene.add(p))
+ const backdrop=new T.WebGLRenderTarget(1,1,{samples:software?0:4})
+ const gl=renderer.getContext()
+ let fence
  const tx=-2.33,bx=tx+.4+center
  const t=musician(scene,0,tx,0),b=musician(scene,1,bx,.07),c=musician(scene,2,2.72,.09)
  const horn=trombone(t.upper),bass=bassoon(b.upper)
@@ -279,20 +291,31 @@ export function stage(canvas){
  rod(cup,0x46aab5,[0,-.18,0],[0,0,0],.106)
  ring(cup,ivory,0,0,0,.107,.014).rotation.x=pi/2
  rod(cup,ink,[0,-.7,0],[0,-.189,0],.019)
+ const yolk=group(b.head,-.21,.185,.378)
+ ball(yolk,0xffcf3e,0,0,0,.114,.081,.056)
+ for(let i=0;i<6;i++)ball(yolk,ivory,.105*cos(i),.079*sin(i),-.018,.061,.059,.027)
+ ball(yolk,ivory,-.068,-.094,.032,.019,.085,.018)
  const egg=ball(scene,ivory,0,0,0,.068,.097,.067)
  const smoke=Array.from({length:8},()=>ball(b.upper,ivory,0,0,0,.07,.07,.07))
  const drops=Array.from({length:5},()=>ball(b.upper,0x7fe6ef,0,0,0,.035,.035,.035))
  const sparks=Array.from({length:7},()=>ball(b.upper,brass,0,0,0,.02,.1,.02))
  let w=0,h=0,oldMode=''
- return (s,mode,time,bow=0)=>{
+ return (s,mode,time,bow=0,innerWidth,innerHeight,devicePixelRatio)=>{
  const playing=mode==='play',menu=mode==='home'
  if(w!==innerWidth||h!==innerHeight||oldMode!==mode){
  w=innerWidth;h=innerHeight;oldMode=mode
- renderer.setPixelRatio(Math.min(devicePixelRatio,1500/w,1.6));renderer.setSize(w,h,false)
+ renderer.setPixelRatio(Math.min(devicePixelRatio,(software?(playing?810:1200):1600)/w,1.6));renderer.setSize(w,h,false)
  const span=Math.max(7.78,w/h*(playing?4.89:5.06)),height=span*h/w
  camera.left=-span/2;camera.right=span/2;camera.top=height/2;camera.bottom=-height/2
- const y=menu?1.67:playing?1.09:1.47
+ const y=menu?1.67:playing?.86:1.47
  camera.position.set(2.4,4+y,14);camera.lookAt(0,y,0);camera.updateProjectionMatrix()
+ backdrop.setSize(canvas.width,canvas.height)
+ renderer.setRenderTarget(backdrop);renderer.render(hallScene,camera);renderer.setRenderTarget(null)
+ scene.background=backdrop.texture
+ }
+ if(fence){
+ if(gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED)return
+ gl.deleteSync(fence);fence=null
  }
  const beat=playing?s.beat:time*1.13,phase=beat*pi*2
  const standUp=clamp(bow*1.55),nod=sin(pi*clamp((bow-.62)/1.38))
@@ -324,7 +347,7 @@ export function stage(canvas){
  t.limbs[0]([.588,ty-.22,.048],standUp)
  t.limbs[1]([.545+slide,ty-.278,.232],standUp)
  const reedX=.39+.45*duck,reedY=by-.218+.28*duck
- bass.rotation.z=.19-.28*duck
+ bass.rotation.z=.19+.86*duck
  const a=bass.rotation.z
  bass.position.set(reedX+.648*cos(a)+.039*sin(a),reedY+.648*sin(a)-.039*cos(a),.221)
  for(let j=0;j<2;j++){
@@ -341,10 +364,11 @@ export function stage(canvas){
  p.position.y=(i<23?.19:.07)+.11*s.crowd*sin(time*8+i)
  })
  const f=clamp((1.8-s.flight)/.73)
- egg.visible=f<1;egg.position.set((s.egg%2?3:-3)*(1-f)+bx*f,.52+1.29*f+1.65*sin(pi*f),2.5-2.23*f);egg.rotation.z=f*12
+ yolk.visible=s.flight>0&&f>=1;yolk.scale.setScalar(clamp(s.flight*3));egg.visible=f<1;egg.position.set((s.egg%2?3:-3)*(1-f)+bx*f,.52+1.29*f+1.65*sin(pi*f),2.5-2.23*f);egg.rotation.z=f*12
  smoke.forEach((o,i)=>{const u=(time*1.36+i/8)%1;o.position.set(.32*sin(i*4+u),by+.56+u*.47,0);o.scale.setScalar(clamp((s.heat-.56)*2.5)*.16*(1-u))})
  drops.forEach((o,i)=>{o.position.set(.84+.19*cos(i*9)*duck,.26+sin(duck*pi)*(.11+.055*i),.35);o.visible=duck>0&&duck<1})
  sparks.forEach((o,i)=>{const u=2+i*.416;o.position.set(.59*cos(u),by+.63*sin(u),.41);o.rotation.z=u-pi/2;o.visible=shock>.41})
  renderer.render(scene,camera)
+ if(software)fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
  }
 }

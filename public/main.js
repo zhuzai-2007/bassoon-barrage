@@ -1,13 +1,27 @@
 import {initial,step,input,player,hz,accuracy,clamp} from './game.js'
 import {songs,lesson} from './score.js'
-import {unlock,perform,silence,volume} from './audio.js'
-import {stage} from './stage.js'
+import {unlock,perform,silence,volume,applause} from './audio.js'
+
 import {roll} from './roll.js'
 const $=id=>document.getElementById(id)
 const ui=$('page'),clock=()=>performance.now()
-let draw
-try{draw=stage($('stage'))}catch(e){ui.textContent='无法启动 3D 舞台，请开启 WebGL 2 与硬件加速并刷新。';throw e}
-let mode='',s=initial(),role=0,index=0,adv=false,online=false,room,ws,music,bots=[],start=0,paused=0,offset=0,best=Infinity,queue=[],bowAt=0,practice=false,hold=0,repeat=0,flash,loading=false
+let busy=false
+const surface=/** @type {HTMLCanvasElement} */($('stage'))
+function failed(){
+ ui.innerHTML='<div class="veil">无法启动 3D 舞台，请使用支持 WebGL 2 的新版桌面浏览器并刷新。</div>'
+}
+const painter=new Worker('/dist/renderer.js')
+painter.onerror=failed
+painter.onmessage=()=>{busy=false}
+if(surface.transferControlToOffscreen){
+ const canvas=surface.transferControlToOffscreen()
+ painter.postMessage({canvas},[canvas])
+}else{failed();throw Error("OffscreenCanvas unavailable")}
+function draw(state,name,time,bow){
+ if(busy)return
+ busy=true;painter.postMessage([state,name,time,bow,innerWidth,innerHeight,devicePixelRatio])
+}
+let manual=false,mode='',s=initial(),role=0,index=0,adv=false,online=false,room,ws,music,bots=[],start=0,paused=0,offset=0,best=Infinity,queue=[],bowAt=0,practice=false,hold=0,repeat=0,flash,loading=false
 const btn=(id,title,kind='',disabled=false)=>'<button id="'+id+'" class="'+kind+'" '+(disabled?'disabled':'')+'>'+title+'</button>'
 const on=(id,f)=>{if($(id))$(id).onclick=f}
 function message(m){
@@ -29,7 +43,7 @@ function home(){
  on('solo',()=>setup(false));on('duo',()=>setup(true));on('lesson',()=>setup(false,true))
 }
 const choose=()=>'<div class="row">'+btn('t','长号手',role?'':'on')+btn('b','巴松手',role?'on':'')+'</div>'
-const levels=()=>role?'<p>A S D 切换低、中、高音区　空格涮哨片</p>':'<div class="row">'+btn('easy','基础 · 四区',adv?'':'on')+btn('hard','进阶 · 七把位',adv?'on':'')+'</div>'
+const levels=()=>role?'<div class="row">'+btn('easy','基础 · 连奏',manual?'':'on')+btn('hard','进阶 · 吐音',manual?'on':'')+'</div><p>'+(manual?'◆ 乐句起音时再按一次对应音区键':'A S D 切换低、中、高音区　空格涮哨片')+'</p>':'<div class="row">'+btn('easy','基础 · 四区',adv?'':'on')+btn('hard','进阶 · 七把位',adv?'on':'')+'</div>'
 const pick=()=>'<div class="choice">'+btn('prev','‹','link')+'<strong>'+songs[index].title+'　♩'+songs[index].bpm+'</strong>'+btn('next','›','link')+'</div>'
 function setup(net,training=false){
  online=net;practice=training
@@ -38,7 +52,7 @@ function setup(net,training=false){
  btn('start',net?'创建房间':training?'开始试音':'上台演奏','hot')+(net?'<div class="row"><input placeholder="六位房间码" maxlength="6" inputmode="numeric" id="code">'+btn('join','加入')+'</div>':'')))
  function update(){setup(net,training)}
  on('t',()=>{role=0;update()});on('b',()=>{role=1;update()})
- on('easy',()=>{adv=false;update()});on('hard',()=>{adv=true;update()})
+ on('easy',()=>{if(role)manual=false;else adv=false;update()});on('hard',()=>{if(role)manual=true;else adv=true;update()})
  for(const [id,n] of [['prev',-1],['next',1]])on(id,()=>{index=(index+Number(n)+songs.length)%songs.length;update()})
  on('start',()=>net?connect(''):ready(()=>begin()))
  on('join',()=>{const code=/** @type {HTMLInputElement} */($('code')).value.trim();if(/^\d{6}$/.test(code))connect(code);else message('请输入六位房间码')})
@@ -61,7 +75,7 @@ function connect(code){
  messageOff()
  for(let i=0;i<5;i++)setTimeout(()=>{if(ws===socket)send({ping:clock()})},i*160)
  send(code?{join:code}:{create:true,role,song:index})
- if(!code&&!role)send({adv})
+ if(!code)send(role?{manual}:{adv})
  }
  socket.onclose=()=>{home();message('连接已中断，请重新创建或加入房间')}
  socket.onmessage=e=>{
@@ -71,8 +85,8 @@ function connect(code){
  const rtt=clock()-m.pong
  if(rtt<best){best=rtt;offset=m.at-m.pong-rtt/2}
  }else if(m.code){
- room=m;role=m.you;adv=m.adv;index=m.song;lobby()
- }else if(m.start!=null){index=m.song;adv=m.adv;begin(m.start-offset+90)}
+ room=m;if(mode==='bow'||mode==='result')return;role=m.you;adv=m.adv;manual=m.manual;index=m.song;lobby()
+ }else if(m.start!=null){index=m.song;adv=m.adv;manual=m.manual;begin(m.start-offset+90)}
  else if(m.state)queue.push(m.state)
  else if(m.stop){silence();message(m.stop)}
  }
@@ -83,12 +97,12 @@ function lobby(){
  screen('lobby',panel('ROOM','双人合奏','<p>将房间码告诉搭档</p><div class="code">'+room.code+'</div>'+pick()+'<div class="row">我的席位 · '+(role?'巴松':'长号')+btn('swap','换席','',locked)+'</div>'+levels()+'<p>'+(room.full?other?'搭档已就位':'搭档正在调音':'等待搭档加入…')+'</p>'+btn('ready',me?'取消准备':'准备演出','hot',!room.full)))
  on('ready',()=>me?send({ready:false}):ready(()=>send({ready:true})))
  on('swap',()=>send({swap:true}))
- on('easy',()=>send({adv:false}));on('hard',()=>send({adv:true}))
+ on('easy',()=>send(role?{manual:false}:{adv:false}));on('hard',()=>send(role?{manual:true}:{adv:true}))
  for(const [id,n] of [['prev',-1],['next',1]])on(id,()=>{if(!locked)send({song:(index+Number(n)+songs.length)%songs.length})})
 }
 function begin(at=clock()+150){
  start=at;remoteChoice=0;paused=0;queue=[];music=practice?lesson:songs[index]
- s=initial(adv);bots=online?[]:[player(1-role)]
+ s=initial(adv,4,manual&&(online||!!role));bots=online?[]:[player(1-role)]
  silence();messageOff()
  screen('play','<div id="progress"></div><div class="hint" id="hint"></div><div id="count"></div><canvas id="roll"></canvas>',music.title+'　·　'+(role?'巴松':'长号')+'　♩'+music.bpm,online?'退出演出':'Ⅱ 暂停')
 }
@@ -132,17 +146,17 @@ window.addEventListener('focus',()=>{if(mode==='play'&&online)unlock().catch(()=
 function update(){
  if(mode!=='play')return
  const t=clock()
- if(hold&&t>=repeat){arrow();repeat=t+110}
+ while(hold&&t>=repeat){arrow();repeat+=110;if(t-repeat>800)repeat=t+110}
  const tick=(t-start)*hz/1000
  if(online){
  while(queue.length&&(queue[0].tick<=tick+1||queue.length>9))s=queue.shift()
- if(queue.length>300)queue=queue.slice(-1)
+ 
  }else while(s.tick<=tick&&!s.done){
  bots.forEach(bot=>bot(s,music));step(s,music)
  }
  perform(s,music)
  if(s.done){
- silence();bowAt=t;screen('bow','',music.title+'　·　谢幕','离场')
+ silence();applause((accuracy(s,0)+accuracy(s,1))/2);bowAt=t;screen('bow','',music.title+'　·　谢幕','离场')
  }
 }
 setInterval(update,12)
@@ -154,13 +168,14 @@ function result(){
  const remark=avg<.62?'指挥请求将这首曲子列为禁曲。':s.hit>=2?'音乐上配合默契，其他方面建议重新排座。':s.perfect?'休止符战神，哨片比开场时更干净。':'掌声献给两位，滑管请小心收好。'
  const row=(a,b)=>'<div class="row">'+a+'<strong>'+b+'</strong></div>'
  screen('result',panel('FINALE',music.title,row('合奏评价',rank+'　'+(avg*100).toFixed(1)+'%')+
- '长号 '+pct(0)+'　·　巴松 '+pct(1)+row('同事关系',relation)+
+ '长号 '+pct(0)+'　·　巴松 '+pct(1)+'<p>错音 '+(s.bad[0]+s.bad[1]).toFixed(1)+' 秒　·　断音 '+(s.cut[0]+s.cut[1]).toFixed(1)+' 秒</p>'+row('同事关系',relation)+
  '击中 '+s.hit+'（无损 '+s.safe+'）　闪避 '+s.avoid+'（无损 '+s.perfect+'）<p>遇袭损失 '+s.loss.toFixed(1)+' 秒　·　最高红温 '+Math.round(s.peak*100)+'%</p><p>'+remark+'</p>'+
  btn('again',online?'返回房间':practice?'正式排练':'再来一遍','hot')+' '+btn('end','离场'),'result'))
- on('again',()=>{if(online){room.ready=[false,false];lobby()}else if(practice)setup(false);else ready(()=>begin())})
+ on('again',()=>{if(online){role=room.you;adv=room.adv;manual=room.manual;index=room.song;lobby()}else if(practice)setup(false);else ready(()=>begin())})
  on('end',home)
 }
 function hint(){
+ if(role&&s.manual&&(s.waiting||s.beat<0))return '◆ 起音时按对应的 A / S / D 吐音'
  if(practice)return role?s.beat<3?'S 中音区　保持即可连吹，试试 A 听低八度':s.beat<6?'按 A 切到低音区':s.beat<8?'按 D 切到高音区':s.beat<10?'休止了！按空格低头，不损失音符':'抬头后保持 D 继续吹奏':
  s.beat<2?'F3 可用一把或六把，按 → 试试远端橙色轨':s.beat<4?'E3 可用二把或七把，收管也需要时间':s.beat<8?'← 收管　让金点对准音条，观察实际把位':'试着从休止开始伸管，让 F3 落在六把'
  if(s.beat<2)return role?'A 低　S 中　D 高　·　保持即可连续吹奏':'← 收管　→ 伸管　·　同列音条任选一条'

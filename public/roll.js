@@ -15,7 +15,7 @@ export function roll(el,s,music,r){
  const size=Math.min(w*.014,h*.111)
  text(r?'巴松   A S D':'长号   ← →',left*.46,h*.17,gold,size)
  text(n?label(n.m):'预备',left*.46,h*.43,good?cream:red,size*1.68)
- text(r?s.shock?'破音！':s.duck>=0?'涮哨片…':['低音区','中音区','高音区'][s.keys[1]]:'实际  '+s.pos.toFixed(1)+' 把',left*.46,h*.68,good?mint:red,size*.91)
+ text(r?s.waiting?'按音区键吐音':s.shock?'破音！':s.duck>=0?'涮哨片…':['低音区','中音区','高音区'][s.keys[1]]:'实际  '+s.pos.toFixed(1)+' 把',left*.46,h*.68,good?mint:red,size*.91)
  text(r?'空格  ·  低头':adv?'七把位':'分区自动选把',left*.46,h*.87,'#d7bace',size*.77)
  const selected=s.keys[r],font=Math.min(dy*.65,size*.93)
  for(let i=0;i<rows;i++){
@@ -36,7 +36,7 @@ export function roll(el,s,music,r){
  const y=5+j*dy
  g.fillStyle=note===n?(good?gold:red):(!r&&j===rows-1?'#ffaa71':mint)
  g.beginPath();g.roundRect(x,y+2,width,dy-5,Math.min(7,dy/3));g.fill()
- text(label(note.m),x+Math.min(width/2,29),y+dy/2,'#22142b',font)
+ text((s.manual&&note.tongue?'◆':'')+label(note.m),x+Math.min(width/2,29),y+dy/2,'#22142b',font)
  }
  }
  g.fillStyle='#10081999';g.fillRect(left,cursor*0,cursor-left,h)

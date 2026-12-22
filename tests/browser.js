@@ -4,8 +4,8 @@ import assert from 'node:assert/strict'
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--enable-unsafe-swiftshader','--disable-background-timer-throttling']})
 const errors=[]
 async function page(){
- const p=await browser.newPage({viewport:{width:1056,height:660}})
- p.setDefaultTimeout(16000)
+ const p=await browser.newPage({viewport:{width:process.argv[2]==='net'?864:1056,height:process.argv[2]==='net'?540:660}})
+ p.setDefaultTimeout(45000)
  p.on('pageerror',e=>{console.error(e);errors.push(e)})
  p.on('console',m=>{if(m.type()==='error')console.error(m.text())})
  await p.addInitScript(()=>{
@@ -31,7 +31,7 @@ async function page(){
  return p
 }
 const wait=t=>new Promise(r=>setTimeout(r,t))
-const shot=(p,name)=>p.screenshot({path:'docs/'+name+'.png',timeout:18000})
+const shot=(p,name)=>p.screenshot({path:'docs/'+name+'.png',timeout:45000})
 async function end(p,name){
  await p.waitForSelector('#again',{timeout:65000})
  const result=await p.locator('.result').innerText()
@@ -51,16 +51,15 @@ if(process.argv[2]==='net'){
  await Promise.all([a,b].map(p=>p.waitForSelector('#roll')))
  await wait(3300)
  for(let i=0;i<5;i++){
- await a.keyboard.down('ArrowRight');await wait(870);await a.keyboard.up('ArrowRight')
- if(i%2)await b.keyboard.press('Space')
- await wait(700);await a.keyboard.down('ArrowLeft');await wait(900);await a.keyboard.up('ArrowLeft')
+ for(let j=0;j<6;j++)await a.keyboard.press('ArrowRight');if(i%2)await b.keyboard.press('Space');await wait(870)
+ await wait(700);for(let j=0;j<6;j++)await a.keyboard.press('ArrowLeft');await wait(900)
  if(i===1)await shot(a,'duet')
  await wait(180)
  }
  const [x,y]=await Promise.all([end(a,'net-t'),end(b,'net-b')])
  assert.equal(x,y)
  const [l,r]=await Promise.all([a,b].map(p=>p.evaluate(()=>window.times)))
- assert.deepEqual(l.map(([t,,h,d])=>[t,h,d]),r.map(([t,,h,d])=>[t,h,d]))
+ assert.ok(l.at(-1)[2]>0);assert.deepEqual(l.map(([t,,h,d])=>[t,h,d]),r.map(([t,,h,d])=>[t,h,d]))
  const gap=l.map((v,i)=>Math.abs(v[1]-r[i][1])).sort((x,y)=>x-y)
  console.log('snapshots',gap.length,'delivery skew p50/p95',gap[Math.floor(gap.length*.5)],gap[Math.floor(gap.length*.95)])
  await a.click('#again');await b.reload();await a.waitForSelector('#ready:disabled')

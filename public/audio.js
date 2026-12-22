@@ -62,3 +62,16 @@ export function perform(s,music){
  }
  }
 }
+// A small audience of irregular handclaps, with density tied to the review.
+export function applause(quality){
+ if(!ctx)return
+ const buf=ctx.createBuffer(1,ctx.sampleRate*2.3,ctx.sampleRate),arr=buf.getChannelData(0)
+ for(let i=0;i<16+quality**3*220;i++){
+ const start=Math.floor(Math.random()*ctx.sampleRate*1.88),decay=170+Math.random()*310
+ const amp=.12*(1-start/arr.length)
+ for(let k=0;k<decay*6;k++)arr[start+k]+=(Math.random()*2-1)*amp*Math.exp(-k/decay)
+ }
+ const src=ctx.createBufferSource(),band=ctx.createBiquadFilter()
+ src.buffer=buf;band.type='bandpass';band.frequency.value=1250;band.Q.value=.64
+ src.connect(band).connect(master);src.start()
+}
