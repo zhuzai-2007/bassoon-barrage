@@ -1,0 +1,26 @@
+{
+  "name": "bassoon-barrage",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "start": "node server.js",
+    "build": "esbuild public/main.js --bundle --minify --outfile=public/dist/game.js",
+    "check": "tsc --noEmit --allowJs --checkJs --skipLibCheck --target es2022 --module nodenext public/*.js server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "dependencies": {
+    "three": "^0.180.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  }
+}
