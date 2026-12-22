@@ -1,11 +1,16 @@
-import {chromium} from 'playwright'
-import {build} from 'esbuild'
-import {writeFileSync} from 'node:fs'
+import { chromium } from 'playwright'
+import { build } from 'esbuild'
+import { writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
-const b=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--autoplay-policy=no-user-gesture-required']})
-try{
-const p=await b.newPage()
-const bundle=await build({stdin:{contents:`
+const b = await chromium.launch({
+  executablePath: process.env.CHROME || '/usr/bin/chromium',
+  args: ['--autoplay-policy=no-user-gesture-required'],
+})
+try {
+  const p = await b.newPage()
+  const bundle = await build({
+    stdin: {
+      contents: `
 import {unlock,perform,silence} from './public/audio.js'
 import {initial,input,step,hz} from './public/game.js'
 import {songs,song,tracks} from './public/score.js'
@@ -63,18 +68,32 @@ window.test=async()=>{
  window.blob=new Blob(blobs)
  return samples
 }
-`,resolveDir:process.cwd()},bundle:true,write:false})
-await p.route('**/measure',r=>r.fulfill({contentType:'text/html',body:'<title>Audio test</title>'}))
-await p.goto('http://localhost:3000/measure')
-await p.addScriptTag({content:bundle.outputFiles[0].text})
-const readings=await p.evaluate(()=>window.test())
-console.log('dominant Hz and dB',readings)
-const bytes=await p.evaluate(async()=>Array.from(new Uint8Array(await window.blob.arrayBuffer())))
-writeFileSync('concert.webm',Buffer.from(bytes))
-for(const [i,hz] of [196,98,392,0,196,175,165,175].entries()){
- const [freq,db]=readings[i]
- if(!hz){assert.ok(db<readings[0][1]-20);continue}
- const ratio=freq/hz
- assert.ok(db>-65&&Math.abs(ratio-Math.round(ratio))<.08)
+`,
+      resolveDir: process.cwd(),
+    },
+    bundle: true,
+    write: false,
+  })
+  await p.route('**/measure', (r) =>
+    r.fulfill({ contentType: 'text/html', body: '<title>Audio test</title>' }),
+  )
+  await p.goto('http://localhost:3000/measure')
+  await p.addScriptTag({ content: bundle.outputFiles[0].text })
+  const readings = await p.evaluate(() => window.test())
+  console.log('dominant Hz and dB', readings)
+  const bytes = await p.evaluate(async () =>
+    Array.from(new Uint8Array(await window.blob.arrayBuffer())),
+  )
+  writeFileSync('concert.webm', Buffer.from(bytes))
+  for (const [i, hz] of [196, 98, 392, 0, 196, 175, 165, 175].entries()) {
+    const [freq, db] = readings[i]
+    if (!hz) {
+      assert.ok(db < readings[0][1] - 20)
+      continue
+    }
+    const ratio = freq / hz
+    assert.ok(db > -65 && Math.abs(ratio - Math.round(ratio)) < 0.08)
+  }
+} finally {
+  await b.close()
 }
-}finally{await b.close()}

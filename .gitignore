@@ -2,3 +2,4 @@ node_modules/
 .npmrc
 public/dist/
 *.webm
+Bassoon-Barrage.html
