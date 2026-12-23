@@ -47,7 +47,7 @@ try {
   await p.keyboard.up('KeyF')
   await wait(1050)
   await shot('low')
-  await wait(510)
+  await p.waitForFunction(() => window.lastState.avoid > 0 && window.lastState.pos === 7)
   await p.keyboard.up('ArrowRight')
   const low = await state()
   assert.ok(await p.evaluate(() => window.warned))
@@ -84,7 +84,7 @@ try {
     for (let k = 0; k < 6; k++) await press('ArrowLeft')
     await wait(610)
     for (let k = 0; k < 6; k++) await press('ArrowRight')
-    await wait(680)
+    await p.waitForFunction(() => window.lastState.pos >= 6)
   }
   await p.waitForFunction(() => window.lastState.stuns > 0, null, { timeout: 3500 })
   await shot('dizzy')

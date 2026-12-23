@@ -5,6 +5,8 @@ import { WebSocketServer } from 'ws'
 import { songs } from './public/score.js'
 import { hz, step, input, initial } from './public/game.js'
 const mime = {
+  jpg: 'image/jpeg',
+  png: 'image/png',
   txt: 'text/plain',
   js: 'text/javascript',
   html: 'text/html',
@@ -21,7 +23,7 @@ const server = http.createServer(async (req, res) => {
   const f = path === '/' ? 'index.html' : path.slice(1)
   try {
     if (
-      !/^(credits\.txt|index\.html|style\.css|dist\/(game|renderer)\.js|snd\/[BT]\d+.mp3|title\.woff2)$/.test(
+      !/^(guide\/[a-z]+\.(jpg|png)|credits\.txt|index\.html|style\.css|dist\/(game|renderer)\.js|snd\/[BT]\d+.mp3|title\.woff2)$/.test(
         f,
       )
     )

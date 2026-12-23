@@ -100,9 +100,9 @@ test('three deliberate late dodges and a high quality water-key performance are 
   while (!s.done) {
     const i = s.tick % (2 * hz)
     if (i === 0) input(s, 0, 6)
-    if (i === 48) input(s, 1, duckDown)
-    if (i === 95) input(s, 0, 0)
-    if (i === 110) input(s, 1, duckUp)
+    if (s.eta > 0 && s.eta <= 0.1) input(s, 1, duckDown)
+    if (i === 130) input(s, 0, 0)
+    if (i === 145) input(s, 1, duckUp)
     step(s, m)
   }
   const db = empty()

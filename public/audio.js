@@ -1,4 +1,4 @@
-import { near, wetness } from './game.js'
+import { near, wetness, dodgeNow } from './game.js'
 const banks = [
   [41, 46, 50, 53, 60, 63, 65],
   [37, 41, 45, 48, 55, 60, 63, 68, 69],
@@ -84,8 +84,8 @@ export function fxVolume(v) {
   if (effects) effects.gain.setTargetAtTime(v, ctx.currentTime, 0.02)
 }
 // Short descending or rising chirps. Filtered air shares a single noise buffer.
-function cue(from, to, len, level, delay = 0, type = 'sine') {
-  if (active.size >= 10) return
+function cue(from, to, len, level, delay = 0, type = 'sine', priority = false) {
+  if (active.size >= (priority ? 12 : 10)) return
   const t = ctx.currentTime + delay,
     env = ctx.createGain()
   let src, pitch
@@ -114,11 +114,17 @@ function cue(from, to, len, level, delay = 0, type = 'sine') {
   src.start(t)
   src.stop(t + len)
 }
-function reactions(s) {
+function reactions(s, listen) {
   if (s.tick < previous.tick) {
     previous = {}
     nextCrowd = nextBubble = 0
   }
+  if (listen && dodgeNow(s) && !previous.urgent && !s.held) {
+    cue(910, 1210, 0.07, 0.15, 0, 'sine', true)
+    cue(1290, 1680, 0.095, 0.14, 0.078, 'sine', true)
+  }
+  if (s.flooded && !previous.flooded) cue(280, 48, 0.44, 0.26, 0, 'triangle')
+  if (s.restored && !previous.restored) cue(490, 790, 0.14, 0.085)
   if (s.bumps > (previous.bumps || 0)) cue(520, 270, 0.13, 0.08)
   if (s.hit > (previous.hit || 0)) {
     cue(280, 64, 0.18, 0.29)
@@ -134,10 +140,10 @@ function reactions(s) {
   }
   if (s.pitch[0] && wetness(s) > 0 && ctx.currentTime >= nextBubble) {
     const wet = wetness(s)
-    nextBubble = ctx.currentTime + 1.38 - 0.7 * wet
-    cue(98, 185, 0.16, 0.051 * wet)
-    cue(150, 92, 0.19, 0.043 * wet, 0.08)
-    cue(460, 210, 0.28, 0.11 * wet, 0, 'air')
+    nextBubble = ctx.currentTime + 0.86 - 0.43 * wet
+    cue(98, 185, 0.16, 0.19 * wet)
+    cue(150, 92, 0.19, 0.17 * wet, 0.08)
+    cue(460, 210, 0.28, 0.21 * wet, 0, 'air')
   }
   if (s.perfect > (previous.perfect || 0)) cue(620, 1180, 0.21, 0.046)
   if (s.heat > 0.72 && !(previous.heat > 0.72)) cue(6400, 2800, 0.65, 0.117, 0.18, 'air')
@@ -159,6 +165,9 @@ function reactions(s) {
   }
   const { hit, stuns, drains, perfect, heat, scold, flight, tick } = s
   previous = {
+    urgent: dodgeNow(s),
+    flooded: s.flooded,
+    restored: s.restored,
     drops: s.drops,
     bumps: s.bumps,
     hit,
@@ -171,7 +180,7 @@ function reactions(s) {
     tick,
   }
 }
-export function perform(s, music) {
+export function perform(s, music, listen = true) {
   if (!ctx) return
   const t = ctx.currentTime + 0.015
   if (s.beat < 0 && Math.floor(s.beat) > last) {
@@ -179,7 +188,7 @@ export function perform(s, music) {
     const f = last === -1 ? 1380 : 950
     cue(f, f * 0.42, 0.09, 0.18)
   }
-  reactions(s)
+  reactions(s, listen)
   for (let r = 0; r < 2; r++) {
     const n = music.parts[r][s.notes[r]],
       pitch = s.pitch[r]
@@ -199,6 +208,10 @@ export function perform(s, music) {
       src.playbackRate.value = 2 ** ((pitch - base) / 12)
       env.gain.value = 0
       env.gain.linearRampToValueAtTime(n.v * (r ? 1 : 0.87), t + 0.032)
+      if (!r && wetness(s)) {
+        env.gain.linearRampToValueAtTime(n.v * (0.87 - 0.52 * wetness(s)), t + 0.056)
+        env.gain.linearRampToValueAtTime(n.v * 0.87, t + 0.102)
+      }
       const end = t + ((n.end - s.beat) * 60) / music.bpm
       env.gain.setTargetAtTime(0.001, Math.max(t + 0.033, end - 0.063), 0.024)
       src.connect(env).connect(pan).connect(master)

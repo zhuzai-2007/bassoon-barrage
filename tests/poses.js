@@ -40,13 +40,13 @@ try {
   }
   advance(7 * hz)
   input(s, 0, drainKey)
-  advance(40)
+  advance(18)
   await frame(s, 'valve')
   input(s, 0, 8)
   advance(60)
   for (let i = 0; i < 3; i++) {
     input(s, 0, 6)
-    advance(72)
+    advance(122)
     await frame(s, ['ouch', 'glare', 'stars'][i])
     input(s, 0, 0)
     advance(71)

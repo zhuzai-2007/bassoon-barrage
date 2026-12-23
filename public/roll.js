@@ -1,6 +1,6 @@
 import { tracks, label, zones } from './score.js'
 import { name } from './controls.js'
-import { threat, blocked, canReach } from './game.js'
+import { threat, blocked, canReach, dodgeNow, clearToRise, warningLevel, wetness } from './game.js'
 export function roll(el, s, music, r) {
   const w = el.clientWidth,
     h = el.clientHeight,
@@ -17,7 +17,7 @@ export function roll(el, s, music, r) {
     cols = r ? 3 : adv ? 7 : 4
   const pad = 6,
     width = w - 2 * pad,
-    rail = r ? Math.max(25, width * 0.17) : 0,
+    rail = r ? Math.max(25, width * 0.17) : Math.max(21, width * 0.13),
     notesWidth = width - rail,
     dx = notesWidth / cols,
     top = Math.min(72, h * 0.137),
@@ -94,6 +94,8 @@ export function roll(el, s, music, r) {
   }
   const x = pad + notesWidth + rail / 2,
     danger = r && threat(s),
+    urgent = dodgeNow(s),
+    clear = clearToRise(s),
     parked = r && blocked(s)
   if (r) {
     rect(x - rail / 2, top, rail, line, '#160f24')
@@ -117,50 +119,77 @@ export function roll(el, s, music, r) {
       g.stroke()
     }
     if (danger) {
-      const pulse = 0.5 + 0.5 * Math.sin(s.tick * 0.14)
-      rect(x - rail / 2, top, rail, line, 'rgba(255,49,52,' + (0.22 + 0.3 * pulse) + ')')
-      // The leading chevron approaches the judgement line as the gap closes.
-      const y = line - 9 - (1 - danger) * dy * 1.55
-      for (let i = 0; i < 3; i++) {
-        const v = y - i * rail * 0.39
-        g.beginPath()
-        g.moveTo(x - rail * 0.37, v - 8)
-        g.lineTo(x, v)
-        g.lineTo(x + rail * 0.37, v - 8)
-        g.strokeStyle = i === 0 ? 'white' : '#ff674b'
-        g.lineWidth = 5
-        g.stroke()
-      }
+      const color = urgent ? '#ff4536' : '#89dcff'
+      const span = line - top - rail * 0.6
+      const y = line - Math.min(1, danger / 0.91) * span
+      rect(x - rail / 2, top, rail, line, urgent ? '#a01630a0' : '#30528485')
+      rect(x - 1, y, 2, line - y, color)
+      g.beginPath()
+      g.arc(x, y, rail * 0.42, 0, 2 * Math.PI)
+      g.fillStyle = color
+      g.fill()
+      g.strokeStyle = cream
+      g.lineWidth = 2
+      g.stroke()
+      text(urgent ? '!' : '▼', x, y, urgent ? 'white' : '#181c33', rail * 0.54)
     }
-  } else if (s.water > 0) {
-    const level = line - (line - top) * s.water
+  } else {
+    // Separate gauge keeps the water surface and both thresholds off the notes.
+    const y = (q) => line - (line - top - 12) * q
+    const left = x - rail / 2 + 2,
+      right = w - pad
+    rect(left, top, rail, line, '#1d1731')
+    rect(left, y(1), rail, y(warningLevel) - y(1), '#6c2437')
+    const level = y(s.water)
     g.beginPath()
-    for (let u = 0; u <= width; u++)
-      g.lineTo(pad + u, level + 2 * Math.sin(u * 0.09 + s.tick * 0.036))
-    g.strokeStyle = s.water > 0.69 ? '#66ddff' : '#7fe8ff9a'
-    g.lineWidth = 2
-    g.stroke()
-    g.lineTo(w - pad, line)
-    g.lineTo(pad, line)
+    for (let u = left; u <= right; u++)
+      g.lineTo(u, level + 1.8 * Math.sin(u * 0.19 + s.tick * 0.073))
+    g.lineTo(right, line)
+    g.lineTo(left, line)
     g.closePath()
-    g.fillStyle = '#49ccff19'
+    g.fillStyle = s.flooded ? '#e64445' : wetness(s) ? '#db743d' : '#258eb6'
     g.fill()
+    rect(left, level, rail, 2, '#b8ffff')
+    for (const [q, label] of [
+      [1, '失声'],
+      [warningLevel, '警戒'],
+    ]) {
+      rect(left, y(q) - 1, rail, 5, '#600f25')
+      rect(left, y(q), rail, 3, '#ff5159')
+      text(label, x + 1, y(q) + size * 0.86, '#fff6df', size * 0.78, rail - 4)
+    }
+    text(
+      (s.flooded ? Math.ceil(s.water * 100) : Math.floor(s.water * 100)) + '%',
+      x + 1,
+      line - size,
+      cream,
+      size * 0.8,
+      rail - 3,
+    )
   }
   g.restore()
-  rect(0, line - 1.5, w, 3, danger ? '#ff5b46' : cream)
+  rect(0, line - 1.5, w, 3, urgent ? '#ff5b46' : cream)
   if (r) {
-    const color = danger ? '#ff4937' : parked ? '#a9afff' : orange
-    if (danger || parked) {
+    const color = danger && !urgent ? '#89dcff' : urgent ? '#ff4937' : parked ? '#a9afff' : orange
+    if (parked) {
       rect(x - rail / 2, line - rail * 0.46, rail, rail * 0.92, color, 4)
-      text(danger ? '!' : '＝', x, line, danger ? 'white' : '#1d1231', rail * 0.69)
+      text('＝', x, line, '#1d1231', rail * 0.69)
     }
-    text(danger ? '躲' : parked ? '停' : '管', x, line + h * 0.08, color, size, rail - 2)
-    if (danger) {
+    text(
+      danger && !urgent ? '近' : urgent ? '躲' : parked ? '停' : '管',
+      x,
+      line + h * 0.08,
+      color,
+      size,
+      rail - 2,
+    )
+    if (urgent) {
       g.strokeStyle = '#ff503d'
       g.lineWidth = 5
       g.strokeRect(2, top, w - 4, line - top + 2)
     }
   }
+  if (!r) text('水', x, line + h * 0.08, s.flooded ? red : '#92e5ff', size, rail - 2)
   const active = good ? gold : red
   g.beginPath()
   g.arc(mid(sel), line, 7, 0, Math.PI * 2)
@@ -184,28 +213,48 @@ export function roll(el, s, music, r) {
     ? danger
       ? s.held
         ? '保持低头'
-        : '按住 ' + name(3)
-      : parked
-        ? '停管 · 可抬头'
-        : s.shock
-          ? '破音'
-          : s.duck >= 0
-            ? s.held
-              ? '涮哨片'
-              : '抬头'
-            : s.waiting
-              ? '吐音'
-              : ['低音', '中音', '高音'][sel]
-    : s.drain
-      ? s.water
-        ? '排水中'
-        : '已排空'
-      : s.pos.toFixed(1) + ' 把' + (s.water > 0.69 ? ' · 积水' : '')
+        : urgent
+          ? '现在闪避 · ' + name(3)
+          : '滑管逼近'
+      : s.evaded
+        ? clear
+          ? '躲过了 · 可抬头'
+          : '躲过了 · 保持'
+        : s.allClear && clear
+          ? '已收管 · 可抬头'
+          : parked
+            ? '停管 · 可抬头'
+            : s.shock
+              ? '破音'
+              : s.duck >= 0
+                ? s.held
+                  ? '涮哨片'
+                  : '抬头'
+                : s.waiting
+                  ? '吐音'
+                  : ['低音', '中音', '高音'][sel]
+    : s.flooded
+      ? s.drain
+        ? '继续排水'
+        : '积水过多，按住 ' + name(7) + ' 排水'
+      : s.drain
+        ? s.water
+          ? '排水中'
+          : '已排空'
+        : s.pos.toFixed(1) + ' 把' + (wetness(s) ? ' · 咕噜！' : s.restored ? ' · 恢复发音' : '')
   text(
-    (note ? label(note.m) : '预备') + '  ·  ' + status,
+    (!r && s.flooded ? '' : (note ? label(note.m) : '预备') + '  ·  ') + status,
     w / 2,
     h * 0.902,
-    danger ? red : parked ? '#c3caff' : active,
+    urgent || (!r && s.flooded)
+      ? red
+      : danger
+        ? '#89dcff'
+        : r && s.evaded
+          ? mint
+          : parked
+            ? '#c3caff'
+            : active,
     size * 1.08,
   )
   text(
@@ -214,7 +263,7 @@ export function roll(el, s, music, r) {
       : name(5) + ' ' + name(6) + ' 换把　按住 ' + name(7) + ' 排水',
     w / 2,
     h * 0.966,
-    r && threat(s) ? red : cream,
+    r && urgent ? red : cream,
     size * 0.82,
   )
 }

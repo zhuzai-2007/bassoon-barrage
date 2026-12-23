@@ -45,11 +45,18 @@ window.test=async()=>{
  }
  while(s.beat<5)step(s,scale)
  for(const key of [0,1,3]){
- input(s,0,key);for(let i=0;i<70;i++)step(s,scale)
+ input(s,0,key);for(let i=0;i<(key===3?130:70);i++)step(s,scale)
  perform(s,scale);await measure()
  }
  silence();await sleep(500)
- volume(0);s=initial(false,0); const wet=song("wet",60,"F3/6","-/6");for(let i=0;i<360;i++)step(s,wet);input(s,0,7);for(let i=0;i<16;i++)step(s,wet);perform(s,wet);await measure(385);silence();volume(.68)
+ volume(0);s=initial(false,0); const wet=song("wet",60,"F3/6","-/6");for(let i=0;i<360;i++)step(s,wet);input(s,0,7);for(let i=0;i<16;i++)step(s,wet);perform(s,wet);await measure(385);silence()
+ const long=song('hazards',60,'F3/36','-/36')
+ s=initial(true,0)
+ for(let i=0;i<22*hz;i++)step(s,long)
+ perform(s,long);await measure(125);silence();await sleep(350)
+ s=initial(true,0);input(s,0,6)
+ while(!s.done&&(!s.eta||s.eta>.47))step(s,long)
+ perform(s,long);await measure(120);silence();volume(.68)
  record.start()
  s=initial(false,1)
  const score=songs[0],start=ctx.currentTime
@@ -84,6 +91,8 @@ window.test=async()=>{
   const readings = await p.evaluate(() => window.test())
   console.log('dominant Hz and dB', readings)
   assert.ok(readings[8][1] > -75, 'drain audible with music fader down')
+  assert.ok(readings[9][1] > -70, 'gurgle audible')
+  assert.ok(readings[10][1] > -70 && readings[10][0] > 850, 'two-note dodge cue')
   const bytes = await p.evaluate(async () =>
     Array.from(new Uint8Array(await window.blob.arrayBuffer())),
   )

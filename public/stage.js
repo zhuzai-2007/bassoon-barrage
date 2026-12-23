@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { reach, center, depth, clamp, drainAngle, curtain, hz, wetness } from './game.js'
+import { reach, center, depth, clamp, preparing, drainAngle, curtain, hz, wetness } from './game.js'
 const pi = Math.PI,
   sin = Math.sin,
   cos = Math.cos,
@@ -645,12 +645,13 @@ export function stage(canvas) {
     const recoil = sin((pi * s.bump) / 0.42) * (1 - standUp)
     const shift = (s.aside + 0.064 * recoil) * (1 - standUp)
     b.upper.position.z = -0.7 * shift
+    const brace = sin(pi * preparing(s))
     const ty = 1.288 + sin(phase) * 0.012,
       by = 1.086 + sin(phase + 0.25) * 0.021 - 0.68 * duck + 0.12 * kick
     const lean = sin(phase * 0.5) * 0.022
     for (const [i, m] of [t, b, c].entries()) {
       const master = i === 2
-      const mood = master ? anger : i ? s.heat : slide * 0.31
+      const mood = master ? anger : i ? s.heat : s.flooded ? 0.75 : slide * 0.31
       const x = i === 1 ? 0.55 * duck + 0.18 * kick + shift : master ? 0.064 * sin(phase) : 0
       const y = master ? 1.128 + 0.064 * cos(phase) * (1 + anger) : i ? by : ty
       m.upper.position.y = 0.78 + (master ? 0.41 : 0.53 * standUp)
@@ -662,7 +663,8 @@ export function stage(canvas) {
         : i
           ? 0.74 - 0.56 * duck + (snub ? 0.94 : -1.33) * offered
           : 0.74
-      m.body.rotation.z = lean - (i === 1 ? duck * 1.05 + shift * 0.86 : master ? 0 : slide * 0.164)
+      m.body.rotation.z =
+        lean - (i === 1 ? duck * 1.05 + shift * 0.86 : master ? 0 : slide * 0.164 - brace * 0.13)
       m.head.position.set(x, y, i === 1 ? 0.24 * duck : 0)
       m.head.rotation.set(
         i === 1 ? duck * 0.6 - kick * 0.32 : lean,
@@ -670,7 +672,7 @@ export function stage(canvas) {
           ? -1.09 + anger * 0.42 + scolding * 0.36 * sin(time * 17)
           : i
             ? 1 - (s.hit === 1 ? 1.57 : 1.96) * stare + (snub ? 1.17 : -1.97) * offered
-            : 1.08 - 0.32 * drain,
+            : 1.08 - 0.32 * drain + brace * 0.22,
         lean - (i === 1 ? duck * 0.34 : 0),
       )
       m.skin.color.copy(m.base).lerp(new T.Color(0xff3025), mood * 0.9)

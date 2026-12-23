@@ -1,3 +1,4 @@
+import { spread, pageCount } from './guide.js'
 import {
   empty,
   validBook,
@@ -22,6 +23,9 @@ import {
   accuracy,
   clamp,
   threat,
+  dodgeNow,
+  clearToRise,
+  wetness,
   duckDown,
   duckUp,
   drainKey,
@@ -168,6 +172,17 @@ function panel(en, title, body, cls = '') {
     '</section></div>'
   )
 }
+let leaf = 0
+function guide(i) {
+  if (i >= pageCount) return home()
+  leaf = Math.max(0, i)
+  screen('guide', spread(leaf), '演奏指南')
+  ui.querySelectorAll('button[data-page]').forEach((button) =>
+    button.addEventListener('click', () => guide(Number(button.getAttribute('data-page')))),
+  )
+  on('next', () => guide(leaf + 1))
+  on('prev', () => guide(leaf - 1))
+}
 function home() {
   if (ws) {
     ws.onclose = null
@@ -192,11 +207,13 @@ function home() {
         ? ''
         : btn('duo', '在线房间', 'link room')) +
       '<div class="extras">' +
+      btn('guide', '演奏指南', 'link') +
       btn('lesson', '♪ 后台试音', 'link') +
       btn('honours', '✦ 乐团荣誉墙', 'link') +
       '</div>' +
       '</nav>',
   )
+  on('guide', () => guide(0))
   on('honours', () => archive())
   on('local', () => {
     local = true
@@ -471,7 +488,7 @@ function setup(net, training = false) {
             '<p>' +
             (role
               ? '◇ 可选远把　▼ 滑管逼近　＝ 停管'
-              : windKeys() + ' 换把　蓝线高时按住 ' + name(7) + ' 排水') +
+              : windKeys() + ' 换把　警戒前按住 ' + name(7) + ' 排水') +
             '</p>') +
         btn('start', net ? '创建房间' : training ? '开始试音' : '上台演奏', 'hot') +
         (net
@@ -801,6 +818,11 @@ function clearKeys() {
 }
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey) return
+  if (mode === 'guide' && ['ArrowRight', 'ArrowLeft'].includes(e.code)) {
+    e.preventDefault()
+    if (!e.repeat) guide(clamp(leaf + (e.code === 'ArrowRight' ? 1 : -1), 0, pageCount - 1))
+    return
+  }
   if (e.code === 'Escape' && !e.repeat) {
     e.preventDefault()
     if (mode === 'controls' && binding >= 0) controls()
@@ -907,7 +929,7 @@ function update() {
       bots.forEach((bot) => bot(s, music))
       step(s, music)
     }
-  perform(s, music)
+  perform(s, music, local || !!role)
   if (s.done) {
     if (!practice && !online) review = finish(keyFor(music), s, music, local, role)
     silence()
@@ -1011,7 +1033,23 @@ function result() {
   on('end', home)
 }
 function hint() {
-  if (s.drain) return s.water > 0 ? '排水中 · 松开继续演奏' : '水已排空 · 松开继续演奏'
+  if (!role || local) {
+    if (s.flooded)
+      return s.drain ? '继续排水，降到 64% 即可松开' : '积水过多，按住 ' + name(7) + ' 排水'
+    if (s.restored) return s.drain ? '通了！松开继续吹' : '已恢复发音'
+    if (!s.drain && wetness(s)) return '咕噜！趁换气按住 ' + name(7) + ' 排水'
+  }
+  if ((role || local) && !s.eta) {
+    if (s.evaded) return clearToRise(s) ? '✓ 闪避成功 · 可以抬头' : '✓ 闪避成功 · 保持低头'
+    if (s.allClear && clearToRise(s)) return '滑管已撤 · 可以抬头'
+    if (blocked(s) && s.held) return '滑管停住了 · 可以抬头侧身'
+  }
+  if (s.drain)
+    return role && !local
+      ? '长号正在排水'
+      : s.water > 0
+        ? '排水中 · 松开继续演奏'
+        : '水已排空 · 松开继续演奏'
   if (s.bump) return '哎，管子还在！'
   if (s.dizzy) return '巴松手眼冒金星！'
   if (local && s.beat < 1 && !s.manual) return '横线是现在 · 同一排任选一轨'
@@ -1035,7 +1073,7 @@ function hint() {
           : s.beat < 8
             ? name(5) + ' 收管　让金点对准音条，观察实际把位'
             : '试着从休止开始伸管，让 F3 落在六把'
-  if (local && s.beat < 5) return '◇ 可能伸管　▼ 正在逼近　＝ 停管'
+  if (local && s.beat < 5) return '◇ 可能　▼ 逼近　! 现在躲　＝ 停管'
   if (s.beat < 2)
     return role
       ? bassKeys() + ' 低中高 · 保持即可连续吹奏'
@@ -1043,13 +1081,13 @@ function hint() {
   if (s.shock > 0.08) return '哎哟！'
   if (s.duck > 0) return '涮哨片…'
   if (s.crowd > 0.49) return '观众开始翻找菜篮子了…'
-  if ((!role || local) && s.water > 0.69 && s.notes[0] >= 0 && !music.parts[0][s.notes[0]].m)
+  if ((!role || local) && s.water > 0.24 && s.notes[0] >= 0 && !music.parts[0][s.notes[0]].m)
     return '趁休止按住 ' + name(7) + ' 排水'
-  if ((role || local) && blocked(s) && s.held) return '滑管停住了 · 可以抬头侧身'
+
   if (s.anger > 0.47) return '指挥正在盯着你们'
   if (s.heat > 0.68) return '巴松手请求调座'
   if (s.beat < 7)
-    return role ? '◇ 可能伸管　▼ 正在逼近　＝ 停管' : '橙色远把位能碰到前排，小心来不及收管'
+    return role ? '◇ 可能　▼ 逼近　! 现在躲　＝ 停管' : '橙色远把位能碰到前排，小心来不及收管'
   return ''
 }
 function frame() {
@@ -1063,7 +1101,14 @@ function frame() {
     const counters = '<span>闪避 ' + s.avoid + '</span><b>✦</b><i>击中 ' + s.hit + '</i>'
     if ($('scoreline').innerHTML !== counters) $('scoreline').innerHTML = counters
     $('warning').classList.toggle('active', !!danger)
-    $('warning').textContent = danger ? '❯❯　' + (s.held ? '保持低头' : '按住 ' + name(3)) : ''
+    $('warning').classList.toggle('early', !!danger && !dodgeNow(s))
+    $('warning').textContent = !danger
+      ? ''
+      : s.held
+        ? '保持低头'
+        : dodgeNow(s)
+          ? '现在闪避 · 按住 ' + name(3)
+          : '▼  滑管逼近'
 
     $('progress').style.width = 100 * clamp(s.beat / music.beats) + '%'
     const str = hint()
