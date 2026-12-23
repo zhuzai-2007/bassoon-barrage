@@ -7,4 +7,10 @@
 - public/score.js 编配，game.js 以 120 Hz 统一处理输入、NPC、音高、动作和碰撞。不要绕开物理或用录音替代现场发声。
 - main.js 协调界面、时钟与房间，roll.js 绘谱，audio.js 解码采样。renderer.js 在 Worker 中调用 stage.js 绘制程序化人物与剧场。server.js 提供 HTTP 和权威 WebSocket 房间。
 - Node 24，按 README 初始化。npm run dev 启动完整服务。执行开头要求及 node tests/sim.js。按改动复测 tests/browser.js 的 t、b、net，tests/sound.js 和 tests/portable.js。保留原始 docs 验收证据，新增记录注明环境与边界。
-- npm run pages 生成 _site，静态发布仅试音和单人。保留相对 URL、禁用的联机按钮和本地联机流程。修改资源需同步检查 pages.js、server.js 白名单、portable.js 内嵌映射与 credits.txt，核对 docs/SYSTEMS.md 的来源和许可。勿提交依赖、构建目录、凭据或录音缓存。
+- npm run pages 生成 _site，静态发布支持试音、两种单人和同屏。保留相对 URL，静态隐藏房间，Node 版保留联机。修改资源需同步检查 pages.js、server.js 白名单、portable.js 内嵌映射与 credits.txt，核对 docs/SYSTEMS.md 的来源和许可。勿提交依赖、构建目录、凭据或录音缓存。
+
+## 同屏版本优先
+
+以 GAME_DESIGN.md 首节和 docs/SHARED.md 为准。使用开发分支和 PR，未经明确同意不合并或发布。保持左右纵向谱与共享时钟。同屏一份模拟、零 NPC。按键由 controls.js 映射，任何改动都要检查组合按键、松键、失焦、暂停与在线输入兼容。注意主备闪避键同时持有。按住成本来自音乐时长。红光只能依据实际运动，眩晕不锁定操作。改姿态需同时复查嘴、手、琴、杯架及站起离座。
+
+用 Node 24 跑 README 的命令。重新生成 portable 和 pages，在 /bassoon-barrage/ 下跑 tests/static.js（含同屏），tests/poses.js 可用于抽查真实模拟的定格姿态。生成物保持忽略，交付时另附 HTML。

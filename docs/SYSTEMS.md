@@ -29,3 +29,11 @@ public/audio.js 在本地解码采样，根据实际音高调整播放倍率和�
 - 标题取自 [Ma Shan Zheng](https://github.com/google/fonts/tree/main/ofl/mashanzheng)，按标题字符裁为 WOFF2，见 [OFL](FONT-LICENSE)。其他中文使用系统字体。
 - Three.js 按 [MIT](THREE-LICENSE) 分发。客户端许可合并在 /credits.txt。其他依赖的许可随 npm 包提供。
 - 人物、服装、乐器、灯光、贴图和界面为本项目程序化制作。结构参考 Yamaha [长号](https://www.yamaha.com/en/musical_instrument_guide/trombone/structure/)、[巴松](https://www.yamaha.com/en/musical_instrument_guide/bassoon/structure/)及[坐姿](https://www.yamaha.com/en/musical_instrument_guide/bassoon/play/)。为侧视可读性夸张头身和滑管行程。没有复用参考游戏素材。
+
+## 同屏版修订
+
+单人只为另一席创建 player。同屏由一个 120 Hz 循环驱动两个 roll 和一个舞台，按物理键码独立记录，方向键先移一步，245 ms 后每 110 ms 连移。在线和本地共用 input。长号 0–6 选区，7 排水。巴松 0–2 换区，3 按下，4 松开。两个闪避键求并集。下探 125 ms，抬头 160 ms，动作可逆。受惊最初约 190 ms 后仍按住即可继续低头。
+
+已可攻击的滑管接近前排时限制最大速度，短距离起伸更慢。橙线来自 positions，红光取决于已开始的行程、刹车距离和头部接触边界。排水期间收至一把再做 0.68 秒动作，随后返回玩家当前选择。三次击中相隔总计小于 4.2 秒触发 2.15 秒眩晕表演，无额外硬直。合奏均值至少 82% 时，零到一次击中握手，三次及以上拒绝，其余礼貌谢幕。关系与音乐仍分别统计。
+
+参考 [Edmund Wayne 的巴松持琴照片](https://commons.wikimedia.org/wiki/File:EdmundWayneBassoon.JPG)、[Yamaha 演奏资料](https://www.yamaha.com/en/musical_instrument_guide/bassoon/play/) 和 [Klaus Thunemann 的演奏照片](https://en.wikipedia.org/wiki/Klaus_Thunemann) 核对手位与弯管。模型继续采用原创程序几何。音效通过 Web Audio 频率包络与带通噪声合成，音乐与效果分路进压缩器。普通效果并发上限十个声源，观众抱怨至少间隔 4.5 秒。
