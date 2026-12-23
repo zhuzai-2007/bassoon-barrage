@@ -188,6 +188,9 @@ function guide(i) {
   on('next', () => guide(leaf + 1))
   on('prev', () => guide(leaf - 1))
 }
+function menuIcon(path) {
+  return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`
+}
 function home() {
   if (ws) {
     ws.onclose = null
@@ -212,9 +215,22 @@ function home() {
         ? ''
         : btn('duo', '在线房间', 'link room')) +
       '<div class="extras">' +
-      btn('guide', '演奏指南', 'link') +
-      btn('lesson', '♪ 后台试音', 'link') +
-      btn('honours', '✦ 乐团荣誉墙', 'link') +
+      btn(
+        'guide',
+        menuIcon('M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20') + '演奏指南',
+      ) +
+      btn(
+        'lesson',
+        menuIcon(
+          'M8 17V6L20 3V14M8 10L20 7M8 17a3 2.5 0 1 1-6 0a3 2.5 0 1 1 6 0M20 14a3 2.5 0 1 1-6 0a3 2.5 0 1 1 6 0',
+        ) + '后台试音',
+      ) +
+      btn(
+        'honours',
+        menuIcon(
+          'M6 3H18V8Q18 15 12 15Q6 15 6 8ZM6 5H2Q2 12 7 12M18 5H22Q22 12 17 12M12 15V21M7 21H17',
+        ) + '乐团荣誉墙',
+      ) +
       '</div>' +
       '</nav>',
   )

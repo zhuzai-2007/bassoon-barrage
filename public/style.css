@@ -506,14 +506,44 @@ nav .room {
 }
 .extras {
   position: absolute;
-  bottom: calc(100% + 0.65rem);
+  bottom: calc(100% + 1rem);
   display: flex;
-  gap: 1.6rem;
+  gap: 0.75rem;
+  white-space: nowrap;
 }
-.extras .link {
-  position: static;
-  min-width: 0;
-  color: var(--paper);
+.extras button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.48em;
+  min-width: min(9.4em, 30vw);
+  padding: 0.64em 1.05em;
+  font-size: clamp(14px, 1.36vw, 24px);
+  color: #fff3ce;
+  background: linear-gradient(#742e47, #40152e);
+  border: 1.5px solid #ffd18b;
+  box-shadow:
+    inset 0 2px #ffedba30,
+    0 3px #381327,
+    0 5px 14px #150615aa;
+}
+.extras svg {
+  width: 1.28em;
+  height: 1.28em;
+  color: var(--gold);
+}
+.extras button:is(:hover, :focus-visible) {
+  background: #8c3347;
+  outline: 2px solid var(--gold);
+}
+@media (max-width: 560px) {
+  .extras {
+    gap: 0.35rem;
+  }
+  .extras button {
+    font-size: 12px;
+    padding-inline: 0.55em;
+  }
 }
 .programme {
   margin: 1rem 0;
@@ -654,17 +684,6 @@ nav .room {
 }
 #band:has(.active.early) {
   box-shadow: none;
-}
-.extras {
-  gap: 0.7rem;
-  white-space: nowrap;
-}
-.extras .link {
-  padding: 0.55em 1.05em;
-}
-#guide {
-  border-color: var(--gold);
-  color: var(--gold);
 }
 .book {
   width: min(71rem, 94vw);
