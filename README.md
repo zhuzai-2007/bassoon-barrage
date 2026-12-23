@@ -1,4 +1,6 @@
-# Bassoon Barrage · 巴松生存指南
+# Bassoon Barrage v0.2.0 · 巴松生存指南
+
+[在线演奏](https://zhuzai-2007.github.io/bassoon-barrage/) · [下载离线游戏和八页图文手册](https://github.com/zhuzai-2007/bassoon-barrage/releases/tag/v0.2.0)
 
 一台双人室内乐闹剧。两位乐手一起把曲子吹完，音乐评价和同事关系分别结算。可选《小星星》《欢乐颂》《两只老虎》。
 
@@ -74,9 +76,9 @@ docker run --rm -p 3000:3000 bassoon-barrage
 
 ## 在线与离线
 
-[正式站点（main 版本）](https://zhuzai-2007.github.io/bassoon-barrage/) · 体验未合并分支请在分支内生成 Bassoon-Barrage.html。
+从 [v0.2.0 发布页](https://github.com/zhuzai-2007/bassoon-barrage/releases/tag/v0.2.0) 下载 `Bassoon-Barrage.html` 和 `Bassoon-Guide.html`。两份文件均可独立打开。切换到离线版前，可在原网址的荣誉墙导出存档，再到离线版导入。
 
-本分支静态版支持后台试音、单人排练和同屏双人。点击开始后浏览器才会解锁音频。刷新会回到菜单。Pages 和单文件均不连接房间服务。
+正式站点和离线版支持后台试音、单人排练和同屏双人。点击开始后浏览器才会解锁音频。刷新会回到菜单。双设备在线房间需要运行上面的 Node 版。
 
 ## 开发、验证和发布
 

@@ -62,7 +62,7 @@ const chapters = [
     caption: '试按 S ＋ 空格 ＋ →　检查三处是否同时亮起',
     paragraphs: [
       '<b>左手区 · 巴松</b>　A S D 换音区，空格或左 Shift 低头。两个低头键都松开才会抬头。',
-      '<b>右手区 · 长号</b>　左右换把，下键排水。演奏中按 <kbd>Esc</kbd> 暂停。',
+      '<b>右手区 · 长号</b>　左右换把，下键排水。单人和同屏按 <kbd>Esc</kbd> 暂停，在线房间不能暂停。',
       '打开「键位」，点击键帽换键。若同时按有键不亮，可能是键盘硬件冲突，试试左 Shift 或换个组合。图中为默认键位。',
     ],
   },
@@ -72,7 +72,7 @@ const chapters = [
     images: ['honour.jpg'],
     caption: '开场看指挥，曲终等点名　·　Esc 跳过谢幕',
     paragraphs: [
-      '预备拍偶尔会听见指挥吸气。演到一半，留心他手里的指挥棒！节拍照走，跟着白线继续吹。',
+      '正式演出预备拍偶尔会听见吸气声，看到「跟我一起呼吸」。指挥棒飞了？节拍照走，跟着白线继续吹。',
       '<b>个人准确率 ≥ 90%</b>　指挥先请长号，再请巴松。达到 95% 掌声更响。长号得手三次还起立？当心台下笑出声。',
       '握手、拒绝还是混战，看得手次数、红温与眩晕。音乐再好也不抵消恩怨。进入谢幕即结算，跳过不丢荣誉。',
     ],
@@ -85,7 +85,7 @@ const chapters = [
     paragraphs: [
       '<b>长号攻击</b>　外伸到头部才算，碰到算得手。<b>巴松闪避</b>　主动低头一次记一次，成功躲避按避开的攻击数计。',
       '无损攻击或闪避还要求动作期间自己无错音、断音。虚晃、预备拍越界和停管擦碰不计攻击。',
-      '正式单人和同屏计入本机荣誉墙。个人奖只发给真人。查看铜银金、累计进度和彩蛋次数，在「演出纪录」导出或导入存档。',
+      '正式单人和同屏可收集 41 枚徽章，个人奖只发给真人。荣誉墙显示等级、进度和彩蛋次数。「演出纪录」可导入 v1 备份。',
     ],
   },
 ]
@@ -100,7 +100,7 @@ export function spread(page, printImages = null) {
     return '<img src="' + src + '" alt="' + leaf.caption + '">'
   }
   const content = `<figure class="${leaf.images[0].endsWith('png') ? 'strip' : ''}"><div>${leaf.images.map(plate).join('')}</div><figcaption>${leaf.caption}</figcaption></figure>
- <section aria-live="polite"><small>✦　乐团新成员手册　 /　0${page + 1}</small>
+ <section aria-live="polite"><small>✦　乐团新成员手册 v0.2.0　/　0${page + 1}</small>
  <h2>${leaf.title}</h2>${leaf.paragraphs.map((p) => '<p>' + p + '</p>').join('')}`
   if (printImages)
     return `<article class="book"><div class="spread">${content}</section></div></article>`

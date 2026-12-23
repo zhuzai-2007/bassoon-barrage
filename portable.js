@@ -43,7 +43,7 @@ writeFileSync(
   'Bassoon-Guide.html',
   `<!doctype html><html lang="zh-CN">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>巴松生存指南 · 乐团新成员手册</title>
+<title>巴松生存指南 · 乐团新成员手册 v0.2.0</title>
 <style>${read('public/style.css').replace(/@font-face\s*\{[^}]*\}/, '')}
 body{overflow:auto;user-select:text;padding:2rem 0}
 .book{margin:1rem auto;max-height:none;break-inside:avoid}
