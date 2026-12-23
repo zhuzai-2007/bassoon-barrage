@@ -1,0 +1,62 @@
+name: Verify and publish
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: node tests/sim.js
+      - run: npm run portable
+      - run: npm run pages
+      - run: npx playwright install --with-deps --only-shell chromium
+      - name: Browser regression and project path
+        run: |
+          node server.js &
+          game=$!
+          mkdir -p "$RUNNER_TEMP/www"
+          ln -s "$PWD/_site" "$RUNNER_TEMP/www/bassoon-barrage"
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory "$RUNNER_TEMP/www" &
+          web=$!
+          trap 'kill "$game" "$web"' EXIT
+          curl --retry 8 --retry-connrefused -fsS http://localhost:3000/health
+          node tests/shot.js
+          node tests/browser.js t
+          node tests/browser.js b
+          node tests/browser.js net
+          node tests/sound.js
+          node tests/portable.js
+          TEST_FILE=1 node tests/portable.js
+          node tests/static.js
+      - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: _site
+
+  deploy:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    concurrency: github-pages
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: publish

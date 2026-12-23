@@ -50,3 +50,34 @@ docker run --rm -p 3000:3000 bassoon-barrage
 
 - [完整产品设计](GAME_DESIGN.md) · [开发计划](PLAN.md) · [交接规则](AGENTS.md)
 - [实现与授权](docs/SYSTEMS.md) · [验收与边界](docs/QA.md) · [实际浏览器音频](docs/concert.mp3)
+
+## 在线与离线
+
+[直接游玩](https://zhuzai-2007.github.io/bassoon-barrage/) · [下载基线单文件版](https://github.com/zhuzai-2007/bassoon-barrage/releases/download/v0.1.0-baseline/Bassoon-Barrage.html)
+
+网页版支持后台试音和单人排练，两种乐器均由另一名 NPC 伴奏。点击开始后浏览器才会解锁音频。刷新会回到菜单。Pages 只提供静态文件，双人合奏需启动下方 Node 服务。当前没有同键盘双人模式。
+
+## 开发、验证和发布
+
+使用 Node.js 24 和 npm，Windows 本地也可使用 Node 22.23。安装依赖后用 `npm run dev` 构建并启动完整服务，或双击 `start-game.cmd` 后打开上面的本机地址。没有热更新。重新安装用 `npm ci`，只生成单文件用 `npm run portable`（会重新构建）。
+
+Codex Cloud 选本仓库 main，配置 Node 24，联网初始化阶段运行下列命令。安装系统库需要相应权限，已有库时去掉 --with-deps。保持浏览器缓存对执行用户可见。无需环境秘密。
+
+```sh
+npm ci
+npx playwright install --with-deps --only-shell chromium
+```
+
+```sh
+npm run check
+npm test
+node tests/sim.js
+npm run pages
+npm run portable
+```
+
+运行 `npm start` 后在另一终端执行 `node tests/browser.js b`、`node tests/browser.js t`、`node tests/browser.js net` 与 `node tests/sound.js`。浏览器默认使用 Playwright 自带版本，可用 CHROME 指定可执行文件。截图保存在 test-results，录音写入根目录。完整命令见 [CI](.github/workflows/pages.yml)。
+
+Pages 在 Settings → Pages 选择 GitHub Actions。推送和 PR 均测试，只有 main 验收成功才部署 _site。静态测试可设 BASE_URL 为带末尾斜杠的站点地址，运行 `node tests/static.js`。在线房间仍为单进程内存状态，未验证跨公网实体双机同步。移动端、Safari 和 Firefox 未验收。详见[原始 QA](docs/QA.md)。
+
+项目整体许可证待定。资源许可及来源见 [SYSTEMS](docs/SYSTEMS.md) 和 [网页许可](public/credits.txt)。原始设计与 QA 记录保留 Cloud 交付时的环境和建库说明，当前部署以本文为准。
