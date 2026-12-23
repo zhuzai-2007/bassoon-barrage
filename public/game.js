@@ -6,17 +6,48 @@ export const near = (arr, x) => arr.reduce((a, b) => (Math.abs(b - x) < Math.abs
 export const depth = (s) => Math.max(0, s.duck)
 export const duckDown = 3,
   duckUp = 4,
-  drainKey = 7
-export const drainPose = (s) => clamp(Math.min((0.68 - s.drain) / 0.18, s.drain / 0.2))
+  drainKey = 7,
+  drainUp = 8
+// Condensation changes tone, never the pitch or the error counters.
+export const wetness = (s) => clamp((s.water - 0.69) / 0.31)
+export const waterPenalty = (s) =>
+  s.total[0] ? Math.min(0.025, (s.wetSeconds * 0.065) / s.total[0]) : 0
+export const ensemble = (s) => clamp((accuracy(s, 0) + accuracy(s, 1)) / 2 - waterPenalty(s))
+export const drainAngle = (pos) => Math.asin(0.64 / reach(pos))
+export const blocked = (s) =>
+  !s.tilt && !s.drain && s.speed === 0 && center - reach(s.pos) <= radius
+export const canReach = (m) => positions(m).some((p) => reach(p) >= center - radius)
+function condensation(s, blowing) {
+  s.tilt = clamp(s.tilt + (s.drain ? dt / 0.095 : -dt / 0.09))
+  if (!s.tilt) s.flow = false
+  if (s.spray.length) s.spray = s.spray.filter((drop) => s.tick - drop.tick < hz * 0.33)
+  if (blowing) {
+    s.water = clamp(s.water + dt / 28)
+    s.wetSeconds += dt * wetness(s)
+  }
+  if (!s.drain || s.tilt < 1 || s.water <= 0) return
+  if (!s.flow) {
+    s.flow = true
+    s.drains++
+    if (s.beat >= 0) s.onstageDrains++
+    s.nextDrop = s.tick
+  }
+  if (s.tick >= s.nextDrop) {
+    s.spray.push({ tick: s.tick, pos: s.pos })
+    s.nextDrop = s.tick + 9
+    s.drops++
+  }
+  s.water = clamp(s.water - dt * 0.98)
+}
 export function threat(s) {
   const gap = center - radius - reach(s.pos)
-  if (!s.armed || s.speed <= 0 || s.drain || gap <= 0 || s.beat < 0) return 0
+  if (!s.armed || s.speed <= 0 || s.drain || s.tilt || gap <= 0) return 0
   // A retract command may already have braked the slide. Use physical motion only.
   if (s.aim < 6 && gap > (0.189 * s.speed * s.speed) / 230) return 0
   return clamp(1 - gap / (0.189 * Math.max(6, s.speed) * 0.65), 0.18, 1)
 }
 export function curtain(s) {
-  const good = accuracy(s, 0) + accuracy(s, 1) >= 1.64
+  const good = ensemble(s) >= 0.82
   return !good ? 'weary' : s.hit >= 3 ? 'snub' : s.hit < 2 ? 'friends' : 'formal'
 }
 export const reach = (p) => 1.21 + 0.189 * (p - 1)
@@ -40,7 +71,14 @@ export function initial(adv = false, lead = 4, manual = false) {
     clean: true,
     duck: -1,
     held: false,
-    drain: 0,
+    drain: false,
+    tilt: 0,
+    water: 0,
+    wetSeconds: 0,
+    spray: [],
+    nextDrop: 0,
+    drops: 0,
+    flow: false,
     drains: 0,
     aim: 1,
     launch: 1,
@@ -93,10 +131,11 @@ export function input(s, r, k) {
     s.held = k === duckDown
     return
   }
-  if (!r && k === drainKey) {
-    if (!s.drain) {
-      s.drain = 0.68
-      s.armed = false
+  if (!r && (k === drainKey || k === drainUp)) {
+    s.drain = k === drainKey
+    if (s.drain) {
+      s.speed = 0
+      if (s.pos > 5) s.armed = false
       s.pending = s.stroke = false
     }
     return
@@ -118,7 +157,13 @@ function advanceSlide(s, p) {
   s.speed += clamp(delta * 100, -115 * dt, 115 * dt) // capped below by braking distance
   // Keep the musical mid-range agile. The right arm slows near full extension.
   const cap =
-    s.armed && p >= 6 && s.pos >= 4 ? (s.launch > 4.5 ? 2.55 : s.launch < 3 ? 7.3 : 5.6) : 16
+    s.armed && p >= 6 && s.pos >= 4
+      ? clamp(
+          (5.7 - Math.max(4, s.launch)) / clamp(0.405 - (4 - s.launch) * 0.082, 0.24, 0.405),
+          1.72,
+          7.3,
+        )
+      : 16
   const limit = Math.min(cap, Math.sqrt(230 * Math.abs(delta)))
   s.speed = clamp(s.speed, -limit, limit)
   if (Math.abs(delta) <= Math.abs(s.speed * dt) && delta * s.speed >= 0) {
@@ -149,18 +194,11 @@ export function step(s, music) {
   })
   const m = notes[0]?.m || 0,
     b = notes[1]?.m || 0,
-    p = s.drain ? 1 : target(s, m)
+    p = s.drain || s.tilt ? s.pos : target(s, m)
   if (p >= 6 && s.aim < 6) s.launch = s.pos
   s.aim = p
   if (m) s.partial = near(harmonics, m + p - 1)
-  // Bring the water key into reach before opening it.
-  if (s.drain && s.pos === 1) {
-    if (s.drain === 0.68) {
-      s.drains++
-      if (s.beat >= 0) s.onstageDrains++
-    }
-    s.drain = Math.max(0, s.drain - dt)
-  }
+  condensation(s, !!m && !s.drain)
   for (const k of ['bump', 'proud', 'smug', 'glare', 'scold', 'dizzy'])
     s[k] = Math.max(0, s[k] - dt)
   const oldDepth = depth(s)
@@ -170,7 +208,7 @@ export function step(s, music) {
       s.duck = 0
       s.dry = true
     }
-    s.duck = clamp(s.duck + dt / 0.125)
+    s.duck = clamp(s.duck + dt / 0.105)
   } else if (s.duck >= 0) {
     s.duck -= dt / 0.16
     if (s.duck <= 1e-8) {
@@ -193,6 +231,8 @@ export function step(s, music) {
   const dx = center - reach(s.pos),
     dy = Math.max(0, depth(s) * 0.68 - 0.12)
   if (s.beat >= 0 && depth(s) > 0.8) s.duckTime += dt
+  // Crossing during the count-in consumes the stroke without banking a hit.
+  if (s.beat < 0 && dx <= radius) s.armed = false
   const contact = s.armed && s.speed > 1 && dx <= radius && s.beat >= 0
   if (contact) {
     s.armed = false
@@ -220,7 +260,7 @@ export function step(s, music) {
   }
   // A stationary slide occupies space but has no impact energy. Follow its
   // tip just far enough to clear the head. Reset only after it leaves.
-  const parked = s.beat >= 0 && !s.drain && dx <= radius && s.speed === 0
+  const parked = s.beat >= 0 && blocked(s)
   if (dx > radius || s.drain) s.brushed = false
   const clearance = Math.sqrt(Math.max(0, radius * radius - dy * dy)) - dx
   s.touching = parked && clearance >= 0 && s.aside <= clearance + 0.001
@@ -329,7 +369,13 @@ export function player(r, style = 1, random = Math.random) {
       input(s, r, key)
       action = Infinity
     }
-    if (!r) return
+    if (!r) {
+      const current = part[s.notes[0]]
+      const restLeft = current && !current.m ? ((current.end - s.beat) * 60) / music.bpm : 0
+      if (!s.drain && s.water > 0.46 && restLeft > 0.2) input(s, 0, drainKey)
+      if (s.drain && (restLeft < 0.05 || !s.water)) input(s, 0, drainUp)
+      return
+    }
     if (release && now >= release) {
       input(s, 1, duckUp)
       release = 0
@@ -341,11 +387,11 @@ export function player(r, style = 1, random = Math.random) {
     if (!seen && threat(s) > 0) {
       seen = true
       const rest = !part[i]?.m
-      react = rest || random() < 0.56 ? now + 0.11 + random() * 0.18 : 0
+      react = rest || random() < 0.56 ? now + 0.14 + random() * 0.21 : 0
     }
-    if (react && now >= react && s.armed) {
+    if (react && now >= react && threat(s)) {
       input(s, 1, duckDown)
-      release = now + clamp((5.8 - s.pos) / 6 + 0.14, 0.21, 0.52)
+      release = now + clamp((5.8 - s.pos) / Math.max(1.7, s.speed) + 0.12, 0.21, 0.55)
       react = 0
     }
   }

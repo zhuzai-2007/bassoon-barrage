@@ -1,6 +1,6 @@
-import { tracks, label, zones, positions } from './score.js'
+import { tracks, label, zones } from './score.js'
 import { name } from './controls.js'
-import { threat } from './game.js'
+import { threat, blocked, canReach } from './game.js'
 export function roll(el, s, music, r) {
   const w = el.clientWidth,
     h = el.clientHeight,
@@ -16,7 +16,10 @@ export function roll(el, s, music, r) {
   const adv = !r && s.adv,
     cols = r ? 3 : adv ? 7 : 4
   const pad = 6,
-    dx = (w - 2 * pad) / cols,
+    width = w - 2 * pad,
+    rail = r ? Math.max(25, width * 0.17) : 0,
+    notesWidth = width - rail,
+    dx = notesWidth / cols,
     top = Math.min(72, h * 0.137),
     line = h * 0.74,
     dy = (line - top) / 5
@@ -65,8 +68,15 @@ export function roll(el, s, music, r) {
       y = line - (n.end - s.beat) * dy
     if (y > line + h * 0.04 || end < top) continue
     if (!n.m) {
-      rect(pad, y + 1, w - pad * 2, end - y - 2, '#341931dc')
-      text('𝄽  休止', w / 2, (y + end) / 2, cream, size)
+      rect(pad, y + 1, notesWidth, end - y - 2, '#245376')
+      rect(pad, y + 1, notesWidth, 2, '#a3eaff')
+      text(
+        '𝄽  休止',
+        pad + notesWidth / 2,
+        Math.min(line - size * 0.65, (y + end) / 2),
+        '#d3f9ff',
+        Math.min(size, (end - y) * 0.7),
+      )
       continue
     }
     for (const j of tracks(n.m, r, adv)) {
@@ -82,24 +92,75 @@ export function roll(el, s, music, r) {
       )
     }
   }
-  if (r)
+  const x = pad + notesWidth + rail / 2,
+    danger = r && threat(s),
+    parked = r && blocked(s)
+  if (r) {
+    rect(x - rail / 2, top, rail, line, '#160f24')
+    // Hollow diamonds belong only to the score. Their tails span legal notes.
     for (const n of music.parts[0]) {
-      const y = line - (n.at - s.beat) * dy
-      if (positions(n.m).at(-1) >= 6 && y >= top && y <= line) {
-        rect(pad, y - 2, w - 2 * pad, 3, '#ff9628bb')
-        for (const side of [1, -1]) {
-          const x = side === 1 ? pad : w - pad
-          g.fillStyle = orange
-          g.beginPath()
-          g.moveTo(x, y - 9)
-          g.lineTo(x + side * 14, y)
-          g.lineTo(x, y + 9)
-          g.fill()
-        }
+      const y = line - (n.at - s.beat) * dy,
+        end = line - (n.end - s.beat) * dy
+      if (!canReach(n.m) || y < top || end > line) continue
+      const a = Math.min(rail * 0.24, 9)
+      rect(x - 1.5, end + 2, 3, y - end - 2, '#e8a35991')
+      g.beginPath()
+      g.moveTo(x, y - a)
+      g.lineTo(x + a, y)
+      g.lineTo(x, y + a)
+      g.lineTo(x - a, y)
+      g.closePath()
+      g.fillStyle = '#21122b'
+      g.fill()
+      g.strokeStyle = orange
+      g.lineWidth = 2
+      g.stroke()
+    }
+    if (danger) {
+      const pulse = 0.5 + 0.5 * Math.sin(s.tick * 0.14)
+      rect(x - rail / 2, top, rail, line, 'rgba(255,49,52,' + (0.22 + 0.3 * pulse) + ')')
+      // The leading chevron approaches the judgement line as the gap closes.
+      const y = line - 9 - (1 - danger) * dy * 1.55
+      for (let i = 0; i < 3; i++) {
+        const v = y - i * rail * 0.39
+        g.beginPath()
+        g.moveTo(x - rail * 0.37, v - 8)
+        g.lineTo(x, v)
+        g.lineTo(x + rail * 0.37, v - 8)
+        g.strokeStyle = i === 0 ? 'white' : '#ff674b'
+        g.lineWidth = 5
+        g.stroke()
       }
     }
+  } else if (s.water > 0) {
+    const level = line - (line - top) * s.water
+    g.beginPath()
+    for (let u = 0; u <= width; u++)
+      g.lineTo(pad + u, level + 2 * Math.sin(u * 0.09 + s.tick * 0.036))
+    g.strokeStyle = s.water > 0.69 ? '#66ddff' : '#7fe8ff9a'
+    g.lineWidth = 2
+    g.stroke()
+    g.lineTo(w - pad, line)
+    g.lineTo(pad, line)
+    g.closePath()
+    g.fillStyle = '#49ccff19'
+    g.fill()
+  }
   g.restore()
-  rect(0, line - 1.5, w, 3, cream)
+  rect(0, line - 1.5, w, 3, danger ? '#ff5b46' : cream)
+  if (r) {
+    const color = danger ? '#ff4937' : parked ? '#a9afff' : orange
+    if (danger || parked) {
+      rect(x - rail / 2, line - rail * 0.46, rail, rail * 0.92, color, 4)
+      text(danger ? '!' : '＝', x, line, danger ? 'white' : '#1d1231', rail * 0.69)
+    }
+    text(danger ? '躲' : parked ? '停' : '管', x, line + h * 0.08, color, size, rail - 2)
+    if (danger) {
+      g.strokeStyle = '#ff503d'
+      g.lineWidth = 5
+      g.strokeRect(2, top, w - 4, line - top + 2)
+    }
+  }
   const active = good ? gold : red
   g.beginPath()
   g.arc(mid(sel), line, 7, 0, Math.PI * 2)
@@ -120,23 +181,37 @@ export function roll(el, s, music, r) {
     )
   }
   const status = r
-    ? s.shock
-      ? '破音'
-      : s.duck >= 0
-        ? s.held
-          ? '涮哨片'
-          : '抬头'
-        : s.waiting
-          ? '吐音'
-          : ['低音', '中音', '高音'][sel]
+    ? danger
+      ? s.held
+        ? '保持低头'
+        : '按住 ' + name(3)
+      : parked
+        ? '停管 · 可抬头'
+        : s.shock
+          ? '破音'
+          : s.duck >= 0
+            ? s.held
+              ? '涮哨片'
+              : '抬头'
+            : s.waiting
+              ? '吐音'
+              : ['低音', '中音', '高音'][sel]
     : s.drain
-      ? '排水'
-      : s.pos.toFixed(1) + ' 把'
-  text((note ? label(note.m) : '预备') + '  ·  ' + status, w / 2, h * 0.902, active, size * 1.08)
+      ? s.water
+        ? '排水中'
+        : '已排空'
+      : s.pos.toFixed(1) + ' 把' + (s.water > 0.69 ? ' · 积水' : '')
+  text(
+    (note ? label(note.m) : '预备') + '  ·  ' + status,
+    w / 2,
+    h * 0.902,
+    danger ? red : parked ? '#c3caff' : active,
+    size * 1.08,
+  )
   text(
     r
       ? name(3) + ' / ' + name(4) + '  低头'
-      : name(5) + ' ' + name(6) + ' 换把　' + name(7) + ' 排水',
+      : name(5) + ' ' + name(6) + ' 换把　按住 ' + name(7) + ' 排水',
     w / 2,
     h * 0.966,
     r && threat(s) ? red : cream,

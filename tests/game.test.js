@@ -102,11 +102,23 @@ test('independent phrase articulation mutes only the missed entrance', () => {
   assert.ok(s.waiting)
 })
 
-import { threat, player, duckDown, duckUp, drainKey, curtain } from '../public/game.js'
+import {
+  threat,
+  player,
+  duckDown,
+  duckUp,
+  drainKey,
+  drainUp,
+  waterPenalty,
+  ensemble,
+  blocked,
+  canReach,
+  curtain,
+} from '../public/game.js'
 const advance = (s, score, n) => {
   for (let i = 0; i < n; i++) step(s, score)
 }
-test('real moving warning allows a 200ms response from stationary positions', () => {
+test('real moving warning allows a 325ms response from stationary positions', () => {
   const score = song('timing', 60, 'F3/5', 'G3/5')
   for (let p = 1; p <= 5; p++) {
     const s = initial(true, 0)
@@ -121,7 +133,8 @@ test('real moving warning allows a 200ms response from stationary positions', ()
     while (!s.hit && !s.done) step(s, score)
     assert.equal(s.hit, 1)
     console.log('from', p, 'ms', Math.round(((s.tick - tick) * 1000) / hz))
-    advance(duck, score, 24)
+    assert.ok(s.tick - tick >= 46)
+    advance(duck, score, 39)
     input(duck, 1, duckDown)
     advance(duck, score, hz)
     assert.equal(duck.avoid, 1)
@@ -132,20 +145,96 @@ test('real moving warning allows a 200ms response from stationary positions', ()
     assert.equal(duck.pitch[1], 43)
   }
 })
-test('drain disarms, respects rests and leaves the other part alone', () => {
-  const score = song('water', 60, '- F3/3', 'G3/4'),
+test('held water key locks the slide, independent of bassoon and releases to the selected lane', () => {
+  const m = song('held', 60, 'F3/8', 'G3/8'),
     s = initial(true, 0)
+  advance(s, m, 3 * hz)
   input(s, 0, drainKey)
   input(s, 0, 6)
-  advance(s, score, 78)
+  advance(s, m, hz)
   assert.equal(s.pos, 1)
-  assert.equal(s.hit + s.cut[0], 0)
-  input(s, 0, 0)
-  advance(s, score, 60)
-  input(s, 0, drainKey)
-  advance(s, score, hz)
-  assert.ok(s.cut[0] > 0.65 && s.cut[0] < 0.7)
-  assert.equal(s.cut[1] + s.bad[1], 0)
+  assert.equal(s.water, 0)
+  assert.equal(s.drains, 1)
+  assert.equal(s.hit + s.cut[1] + s.bad[1], 0)
+  assert.ok(Math.abs(s.cut[0] - 1) < 0.001)
+  input(s, 0, drainUp)
+  advance(s, m, hz)
+  assert.equal(s.pos, 7)
+  assert.equal(s.hit, 1)
+  assert.ok(s.pitch[0])
+})
+test('accumulate only during sound, two short partial drains during rests are free', () => {
+  const m = song('rest', 60, 'F3/18 -/0.25 F3 -/0.25 F3', 'G3/20.5'),
+    s = initial(true, 0)
+  advance(s, m, 18 * hz)
+  for (let j = 0; j < 2; j++) {
+    const wet = s.water
+    advance(s, m, 3)
+    assert.equal(s.water, wet)
+    input(s, 0, drainKey)
+    advance(s, m, 21)
+    input(s, 0, drainUp)
+    advance(s, m, 6)
+    assert.ok(s.water > 0 && s.water < wet)
+    advance(s, m, hz)
+  }
+  assert.equal(s.drains, 2)
+  assert.equal(s.cut[0] + s.bad[0], 0)
+})
+test('wet tone affects ensemble only, and all parts have optional breath windows', () => {
+  for (const m of songs) {
+    const s = initial()
+    assert.ok(m.parts[0].some((n) => !n.m && ((n.end - n.at) * 60) / m.bpm > 0.2))
+    while (!s.done) step(s, m)
+    console.log(m.title, 'wet penalty pp', waterPenalty(s) * 100)
+    assert.equal(waterPenalty(s) > 0, (m.beats * 60) / m.bpm > 20)
+  }
+  const m = song('wet', 60, 'F3/40', 'G3/40'),
+    s = initial(true, 0)
+  while (!s.done) step(s, m)
+  assert.equal(s.cut[0] + s.bad[0], 0)
+  assert.ok(ensemble(s) < 1 && ensemble(s) >= 0.975)
+})
+test('score opportunity, motion (even on rests and wrong notes), feint and obstruction are distinct', () => {
+  assert.ok(canReach(53))
+  assert.ok(!canReach(55) && !canReach(0))
+  for (const n of ['-', 'G3']) {
+    const m = song('move', 60, n + '/5', 'G3/5'),
+      s = initial(true, 0)
+    input(s, 0, 6)
+    advance(s, m, 18)
+    assert.ok(threat(s))
+    input(s, 0, 0)
+    advance(s, m, 40)
+    assert.ok(!threat(s) && !s.hit)
+    input(s, 0, 6)
+    advance(s, m, 15)
+    assert.ok(threat(s))
+    advance(s, m, hz)
+    assert.ok(blocked(s) && !threat(s))
+    assert.equal(s.hit, 1)
+  }
+})
+test('a count-in crossing or interrupting the final reach cannot bank a hit', () => {
+  const m = song('entry', 60, 'F3/4', 'G3/4')
+  for (const start of [true, false]) {
+    const s = initial(true, start ? 0.52 : 0)
+    input(s, 0, 6)
+    if (!start) {
+      while (s.pos < 5.4 && !s.done) step(s, m)
+      input(s, 0, drainKey)
+      advance(s, m, 20)
+      input(s, 0, drainUp)
+    }
+    advance(s, m, hz)
+    assert.equal(s.hit, 0)
+    assert.ok(blocked(s))
+    input(s, 0, 1)
+    advance(s, m, hz)
+    input(s, 0, 6)
+    advance(s, m, hz)
+    assert.equal(s.hit, 1)
+  }
 })
 test('dizziness requires recent hits and expires', () => {
   const score = song('density', 60, 'F3/18', 'G3/18')

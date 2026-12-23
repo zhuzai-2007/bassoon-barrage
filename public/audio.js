@@ -1,4 +1,4 @@
-import { near } from './game.js'
+import { near, wetness } from './game.js'
 const banks = [
   [41, 46, 50, 53, 60, 63, 65],
   [37, 41, 45, 48, 55, 60, 63, 68, 69],
@@ -76,7 +76,8 @@ let effects,
   noise,
   fxLevel = 0.58,
   previous = {},
-  nextCrowd = 0
+  nextCrowd = 0,
+  nextBubble = 0
 const active = new Set()
 export function fxVolume(v) {
   fxLevel = v
@@ -116,7 +117,7 @@ function cue(from, to, len, level, delay = 0, type = 'sine') {
 function reactions(s) {
   if (s.tick < previous.tick) {
     previous = {}
-    nextCrowd = 0
+    nextCrowd = nextBubble = 0
   }
   if (s.bumps > (previous.bumps || 0)) cue(520, 270, 0.13, 0.08)
   if (s.hit > (previous.hit || 0)) {
@@ -126,10 +127,17 @@ function reactions(s) {
   }
   if (s.stuns > (previous.stuns || 0))
     for (let j = 0; j < 4; j++) cue(790 + j * 135, 1080 - j * 120, 0.19, 0.059, 0.15 + j * 0.095)
-  if (s.drains > (previous.drains || 0)) {
-    cue(1560, 450, 0.07, 0.08, 0.135)
-    cue(2900, 390, 0.42, 0.13, 0.18, 'air')
-    for (let j = 0; j < 3; j++) cue(380 + j * 77, 1090, 0.123, 0.09, 0.42 + j * 0.071)
+  if (s.drains > (previous.drains || 0)) cue(1560, 450, 0.07, 0.08)
+  if (s.drops > (previous.drops || 0)) {
+    cue(2350, 510, 0.14, 0.085, 0, 'air')
+    cue(370 + (s.drops % 4) * 61, 1100, 0.13, 0.075, 0.29)
+  }
+  if (s.pitch[0] && wetness(s) > 0 && ctx.currentTime >= nextBubble) {
+    const wet = wetness(s)
+    nextBubble = ctx.currentTime + 1.38 - 0.7 * wet
+    cue(98, 185, 0.16, 0.051 * wet)
+    cue(150, 92, 0.19, 0.043 * wet, 0.08)
+    cue(460, 210, 0.28, 0.11 * wet, 0, 'air')
   }
   if (s.perfect > (previous.perfect || 0)) cue(620, 1180, 0.21, 0.046)
   if (s.heat > 0.72 && !(previous.heat > 0.72)) cue(6400, 2800, 0.65, 0.117, 0.18, 'air')
@@ -150,7 +158,18 @@ function reactions(s) {
     cue(163, 45, 0.24, 0.175, 0.028)
   }
   const { hit, stuns, drains, perfect, heat, scold, flight, tick } = s
-  previous = { bumps: s.bumps, hit, stuns, drains, perfect, heat, scold, flight, tick }
+  previous = {
+    drops: s.drops,
+    bumps: s.bumps,
+    hit,
+    stuns,
+    drains,
+    perfect,
+    heat,
+    scold,
+    flight,
+    tick,
+  }
 }
 export function perform(s, music) {
   if (!ctx) return

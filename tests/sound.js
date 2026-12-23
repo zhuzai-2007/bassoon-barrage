@@ -49,7 +49,7 @@ window.test=async()=>{
  perform(s,scale);await measure()
  }
  silence();await sleep(500)
- volume(0);s=initial(false,0); input(s,0,7);step(s,scale);perform(s,scale);await measure(250);silence();volume(.68)
+ volume(0);s=initial(false,0); const wet=song("wet",60,"F3/6","-/6");for(let i=0;i<360;i++)step(s,wet);input(s,0,7);for(let i=0;i<16;i++)step(s,wet);perform(s,wet);await measure(385);silence();volume(.68)
  record.start()
  s=initial(false,1)
  const score=songs[0],start=ctx.currentTime

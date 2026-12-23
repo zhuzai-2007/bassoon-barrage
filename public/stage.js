@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { reach, center, depth, clamp, drainPose, curtain } from './game.js'
+import { reach, center, depth, clamp, drainAngle, curtain, hz, wetness } from './game.js'
 const pi = Math.PI,
   sin = Math.sin,
   cos = Math.cos,
@@ -437,6 +437,9 @@ function trombone(p) {
   bell.rotation.z = -pi / 2
   ring(fixed, brass, 0.784, 0.154, -0.31, 0.221, 0.011).rotation.y = pi / 2
   bake(fixed)
+  // A pull linkage on the outer slide lets the player operate the spit valve at any position.
+  rod(slide, silver, [0.151, -0.087, 0.026], [1, -0.154, 0.026], 0.007)
+  rod(slide, brass, [0.151, -0.087, 0.026], [0.206, -0.05, 0.026], 0.014)
   bake(slide)
   const lever = group(slide, 1.14, -0.15, 0.022)
   rod(lever, silver, [-0.143, -0.008, 0], [0.05, 0, 0], 0.013)
@@ -618,7 +621,7 @@ export function stage(canvas) {
       snub = ending === 'snub'
     const standUp = clamp(bow * 1.55),
       nod = sin(pi * clamp((bow - 0.62) / 1.38))
-    const drain = drainPose(s),
+    const drain = s.tilt * (1 - standUp),
       dizzy = clamp(s.dizzy * 3),
       duck = depth(s) * (1 - standUp),
       shock = s.shock / 0.47,
@@ -697,23 +700,40 @@ export function stage(canvas) {
     }
     // Move hand anchors with the rails, water key and bell, including the bow.
     horn.g.position.set(0.398, ty - 0.219 - 0.17 * standUp, 0.215 - 0.39 * standUp)
-    horn.g.rotation.set(0, 0.52 * standUp, -0.56 * drain - 0.86 * standUp)
+    horn.g.rotation.set(0, 0.52 * standUp, -drainAngle(s.pos) * drain - 0.86 * standUp)
     horn.slide.position.x = slide
-    const opening = drain * clamp((0.56 - s.drain) * 13)
+    const opening = clamp((drain - 0.68) / 0.32)
     horn.lever.rotation.z = -0.48 * opening
     const onHorn = (x, y, z) =>
       new V(x, y, z).applyQuaternion(horn.g.quaternion).add(horn.g.position)
     const hold = onHorn(0.197, 0.018, -0.16)
     t.limbs[1](hold.toArray(), standUp)
-    const grab = onHorn(0.144 + slide + 0.844 * opening, -0.058 - 0.071 * opening, 0.043)
+    const grab = onHorn(0.144 + slide + 0.038 * opening, -0.058 - 0.028 * opening, 0.043)
     grab.lerp(new V(1.14, 0.51, 0.43), offered)
     t.limbs[0](grab.toArray(), standUp)
     water.forEach((drop, i) => {
-      const age = 0.68 - s.drain - 0.245 - i * 0.041
-      const u = age / 0.267
-      drop.visible = !!s.drain && u >= 0 && u < 1
-      const x = tx + 0.398 + 1.181 * cos(0.56) - 0.164 * sin(0.56) + i * 0.016
-      drop.position.set(x, Math.max(0.046, 1.07 * (1 - u * u)), 0.22 + i * 0.028)
+      const event = s.spray[i]
+      drop.visible = false
+      if (!event) {
+        if (i === 4 && !drain && wetness(s) > 0 && s.pitch[0] && !standUp) {
+          const size = 0.035 * wetness(s) * (0.85 + 0.15 * sin(time * 8))
+          drop.visible = true
+          drop.scale.set(size, 1.5 * size, size)
+          drop.position.set(tx + 0.398 + 1.18 + slide, ty + 0.78 - 0.405, 0.24)
+        }
+        return
+      }
+      const u = (s.tick - event.tick) / hz / 0.3
+      if (u >= 1) return
+      drop.visible = true
+      const angle = drainAngle(event.pos),
+        tip = reach(event.pos) - 0.029
+      const x = tx + 0.398 + tip * cos(angle) - 0.164 * sin(angle)
+      drop.position.set(
+        x + 0.065 * u,
+        Math.max(0.046, (1.85 - tip * sin(angle) - 0.164 * cos(angle)) * (1 - u * u)),
+        0.24,
+      )
       drop.scale.set(0.028, 0.052, 0.028)
       if (u > 0.93) drop.scale.set(0.081, 0.014, 0.07)
     })

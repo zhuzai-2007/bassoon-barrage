@@ -1,4 +1,4 @@
-import { accuracy } from './game.js'
+import { accuracy, ensemble } from './game.js'
 
 const slot = 'bb.concert.v1'
 export const rank = (x) => (x > 0.94 ? 'S' : x > 0.84 ? 'A' : x > 0.72 ? 'B' : x > 0.56 ? 'C' : 'D')
@@ -185,7 +185,7 @@ export function record(data, key, s, m, local, role) {
   if (!s.done) return null
   const t = accuracy(s, 0),
     b = accuracy(s, 1),
-    avg = (t + b) / 2
+    avg = ensemble(s)
   const x = { ...s, t, b, avg, scores: [t, b], duration: (m.beats * 60) / m.bpm }
   const old = data.records[key]
   const best = { ...old, plays: (old?.plays || 0) + 1 }

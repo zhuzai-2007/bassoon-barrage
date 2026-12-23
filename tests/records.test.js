@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { initial, step, input, hz, duckDown, duckUp, drainKey } from '../public/game.js'
+import { initial, step, input, hz, duckDown, duckUp, drainUp, drainKey } from '../public/game.js'
 import { song, songs, tracks } from '../public/score.js'
 import { category, record, empty, validBook } from '../public/records.js'
 import { run } from './sim.js'
@@ -112,7 +112,10 @@ test('three deliberate late dodges and a high quality water-key performance are 
   let count = 0
   while (!t.done) {
     const note = m.parts[0].find((n) => n.end > ((t.tick / hz) * m.bpm) / 60)
-    if (note?.m) input(t, 0, tracks(note.m, 0, false)[0])
+    if (note?.m) {
+      if (t.drain) input(t, 0, drainUp)
+      input(t, 0, tracks(note.m, 0, false)[0])
+    }
     if (note && !note.m && !t.drain && count < 3) {
       input(t, 0, drainKey)
       count++

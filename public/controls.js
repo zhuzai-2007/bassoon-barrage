@@ -16,7 +16,7 @@ export const actions = [
   '备用低头',
   '收管',
   '伸管',
-  '排水',
+  '按住排水',
 ]
 export const keyName = (k) =>
   ({

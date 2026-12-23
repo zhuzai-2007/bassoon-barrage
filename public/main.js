@@ -25,6 +25,10 @@ import {
   duckDown,
   duckUp,
   drainKey,
+  drainUp,
+  ensemble,
+  waterPenalty,
+  blocked,
   curtain,
 } from './game.js'
 import {
@@ -452,7 +456,7 @@ function setup(net, training = false) {
             btn('hard', '进阶 · 七把位', adv ? 'on' : '') +
             '</div><p>' +
             windKeys() +
-            ' 收伸滑管　' +
+            ' 收伸滑管　按住 ' +
             name(7) +
             ' 排水</p>'
           : choose() +
@@ -466,8 +470,8 @@ function setup(net, training = false) {
               : '') +
             '<p>' +
             (role
-              ? '橙线预告远把位，亮红时滑管正在靠近'
-              : windKeys() + ' 换把　橙轨能碰到前排　' + name(7) + ' 排水') +
+              ? '◇ 可选远把　▼ 滑管逼近　＝ 停管'
+              : windKeys() + ' 换把　蓝线高时按住 ' + name(7) + ' 排水') +
             '</p>') +
         btn('start', net ? '创建房间' : training ? '开始试音' : '上台演奏', 'hot') +
         (net
@@ -789,6 +793,7 @@ function probe() {
   $('probe').textContent = [...pressed].map(keyName).join(' + ') || '按键检测中'
 }
 function clearKeys() {
+  if (mode === 'play' && (local || !role) && pressed.has(keys[7])) action(drainUp, 0)
   if (mode === 'play' && (local || role) && (pressed.has(keys[3]) || pressed.has(keys[4])))
     action(duckUp, 1)
   pressed.clear()
@@ -855,6 +860,7 @@ window.addEventListener('keyup', (e) => {
   const i = keys.indexOf(e.code)
   if ((i === 3 || i === 4) && (local || role) && !pressed.has(keys[3]) && !pressed.has(keys[4]))
     action(duckUp, 1)
+  if (i === 7 && (local || !role)) action(drainUp, 0)
   if (i === 5 || i === 6) {
     hold = pressed.has(keys[5]) ? -1 : pressed.has(keys[6]) ? 1 : 0
     repeat = clock() + 100
@@ -905,7 +911,7 @@ function update() {
   if (s.done) {
     if (!practice && !online) review = finish(keyFor(music), s, music, local, role)
     silence()
-    applause((accuracy(s, 0) + accuracy(s, 1)) / 2)
+    applause(ensemble(s))
     bowAt = t
     screen(
       'bow',
@@ -920,7 +926,7 @@ function update() {
 setInterval(update, 12)
 function result() {
   const pct = (r) => (accuracy(s, r) * 100).toFixed(1) + '%'
-  const avg = (accuracy(s, 0) + accuracy(s, 1)) / 2
+  const avg = ensemble(s)
   const rank = grade(avg)
   const relation =
     s.hit >= 4
@@ -958,6 +964,9 @@ function result() {
         ' 秒　·　断音 ' +
         (s.cut[0] + s.cut[1]).toFixed(1) +
         ' 秒</p>' +
+        (waterPenalty(s) > 0.0005
+          ? '<small>积水影响音色 · 合奏 −' + (100 * waterPenalty(s)).toFixed(1) + ' 分</small>'
+          : '') +
         row('同事关系', relation) +
         '击中 ' +
         s.hit +
@@ -1002,6 +1011,7 @@ function result() {
   on('end', home)
 }
 function hint() {
+  if (s.drain) return s.water > 0 ? '排水中 · 松开继续演奏' : '水已排空 · 松开继续演奏'
   if (s.bump) return '哎，管子还在！'
   if (s.dizzy) return '巴松手眼冒金星！'
   if (local && s.beat < 1 && !s.manual) return '横线是现在 · 同一排任选一轨'
@@ -1025,7 +1035,7 @@ function hint() {
           : s.beat < 8
             ? name(5) + ' 收管　让金点对准音条，观察实际把位'
             : '试着从休止开始伸管，让 F3 落在六把'
-  if (local && s.beat < 5) return '橙线预告机会 · 红光提示滑管逼近'
+  if (local && s.beat < 5) return '◇ 可能伸管　▼ 正在逼近　＝ 停管'
   if (s.beat < 2)
     return role
       ? bassKeys() + ' 低中高 · 保持即可连续吹奏'
@@ -1033,10 +1043,13 @@ function hint() {
   if (s.shock > 0.08) return '哎哟！'
   if (s.duck > 0) return '涮哨片…'
   if (s.crowd > 0.49) return '观众开始翻找菜篮子了…'
+  if ((!role || local) && s.water > 0.69 && s.notes[0] >= 0 && !music.parts[0][s.notes[0]].m)
+    return '趁休止按住 ' + name(7) + ' 排水'
+  if ((role || local) && blocked(s) && s.held) return '滑管停住了 · 可以抬头侧身'
   if (s.anger > 0.47) return '指挥正在盯着你们'
   if (s.heat > 0.68) return '巴松手请求调座'
   if (s.beat < 7)
-    return role ? '橙线预告机会 · 红光提示滑管逼近' : '橙色远把位能碰到前排，小心来不及收管'
+    return role ? '◇ 可能伸管　▼ 正在逼近　＝ 停管' : '橙色远把位能碰到前排，小心来不及收管'
   return ''
 }
 function frame() {

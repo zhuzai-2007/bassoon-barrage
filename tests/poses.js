@@ -33,14 +33,16 @@ try {
     )
     await p.screenshot({ path: 'test-results/' + id + '.png' })
   }
-  const score = song('poses', 60, 'F3/12', 'G3/12'),
+  const score = song('poses', 60, 'F3/24', 'G3/24'),
     s = initial(true, 0)
   const advance = (n) => {
     for (let i = 0; i < n; i++) step(s, score)
   }
+  advance(7 * hz)
   input(s, 0, drainKey)
-  advance(52)
+  advance(40)
   await frame(s, 'valve')
+  input(s, 0, 8)
   advance(60)
   for (let i = 0; i < 3; i++) {
     input(s, 0, 6)
