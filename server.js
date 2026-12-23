@@ -3,8 +3,10 @@ import { readFile } from 'node:fs/promises'
 import { randomInt } from 'node:crypto'
 import { WebSocketServer } from 'ws'
 import { songs } from './public/score.js'
-import { hz, step, input, initial } from './public/game.js'
+import { hz, step, input, initial, opening } from './public/game.js'
 const mime = {
+  jpg: 'image/jpeg',
+  png: 'image/png',
   txt: 'text/plain',
   js: 'text/javascript',
   html: 'text/html',
@@ -21,7 +23,7 @@ const server = http.createServer(async (req, res) => {
   const f = path === '/' ? 'index.html' : path.slice(1)
   try {
     if (
-      !/^(credits\.txt|index\.html|style\.css|dist\/(game|renderer)\.js|snd\/[BT]\d+.mp3|title\.woff2)$/.test(
+      !/^(guide\/[a-z]+\.(jpg|png)|credits\.txt|index\.html|style\.css|dist\/(game|renderer)\.js|snd\/[BT]\d+.mp3|title\.woff2)$/.test(
         f,
       )
     )
@@ -122,6 +124,7 @@ wss.on('connection', (ws, req) => {
     if (room.ready.every(Boolean)) {
       room.start = now() + 450
       room.state = initial(room.adv, 4, room.manual)
+      opening(room.state, songs[room.song])
       all(room, { start: room.start, song: room.song, adv: room.adv, manual: room.manual })
     } else info(room)
   })
@@ -151,4 +154,6 @@ setInterval(() => {
     }
   }
 }, 1000 / 30)
-server.listen(Number(process.env.PORT) || 3000, '0.0.0.0', () => console.log('Concert hall ready'))
+server.listen(Number(process.env.PORT) || 3000, process.env.HOST || '0.0.0.0', () =>
+  console.log('Concert hall ready'),
+)

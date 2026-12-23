@@ -9,6 +9,7 @@ p.on('console', (m) => {
   if (m.type() === 'error') console.log(m.text())
 })
 await p.goto('http://localhost:3000')
-await p.waitForTimeout(1200)
+await p.waitForSelector('#stage[data-ready]')
+await p.waitForTimeout(600)
 await p.screenshot({ path: 'test-results/home.png' })
 await b.close()
