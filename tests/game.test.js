@@ -325,5 +325,5 @@ test('NPC personality varies physical strokes, distinct closing reactions', () =
   assert.ok(counts[0] < counts[1] && counts[1] < counts[2])
   assert.equal(run('normal').ending, 'friends')
   assert.equal(run('ignore').ending, 'snub')
-  assert.equal(run('chaos').ending, 'weary')
+  assert.equal(run('chaos').ending, 'fight')
 })

@@ -11,8 +11,8 @@ try {
   const bundle = await build({
     stdin: {
       contents: `
-import {unlock,perform,silence,volume} from './public/audio.js'
-import {initial,input,step,hz} from './public/game.js'
+import {unlock,perform,silence,volume,stageSound} from './public/audio.js'
+import {initial,input,step,hz,opening} from './public/game.js'
 import {songs,song,tracks} from './public/score.js'
 window.test=async()=>{
  let meter,ctx,record,blobs=[]
@@ -56,7 +56,18 @@ window.test=async()=>{
  perform(s,long);await measure(125);silence();await sleep(350)
  s=initial(true,0);input(s,0,6)
  while(!s.done&&(!s.eta||s.eta>.47))step(s,long)
- perform(s,long);await measure(120);silence();volume(.68)
+ perform(s,long);await measure(120);silence()
+ // Isolate the baton from notes, count-in, water and audience reactions.
+ const empty=song('silent',60,'-/16','-/16')
+ s=initial(false,0)
+ opening(s,empty,()=>.01)
+ while(s.tick<s.throwTick)step(s,empty)
+ perform(s,empty);await sleep(750)
+ while(s.tick<s.throwTick+1.25*hz)step(s,empty)
+ perform(s,empty);await measure(56);silence()
+ stageSound('laugh');await measure(67);silence()
+ stageSound('fight');await measure(65);silence()
+ volume(.68)
  record.start()
  s=initial(false,1)
  const score=songs[0],start=ctx.currentTime
@@ -93,10 +104,11 @@ window.test=async()=>{
   assert.ok(readings[8][1] > -75, 'drain audible with music fader down')
   assert.ok(readings[9][1] > -70, 'gurgle audible')
   assert.ok(readings[10][1] > -70 && readings[10][0] > 850, 'two-note dodge cue')
+  for (const i of [11, 12, 13]) assert.ok(readings[i][1] > -70, 'stage effect ' + i)
   const bytes = await p.evaluate(async () =>
     Array.from(new Uint8Array(await window.blob.arrayBuffer())),
   )
-  writeFileSync('concert.webm', Buffer.from(bytes))
+  writeFileSync('test-results/concert.webm', Buffer.from(bytes))
   for (const [i, hz] of [196, 98, 392, 0, 196, 175, 165, 175].entries()) {
     const [freq, db] = readings[i]
     if (!hz) {

@@ -24,7 +24,7 @@ try {
     await p.waitForTimeout(650)
     await shot('foyer')
     await p.click('#guide')
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 8; i++) {
       await p
         .locator('.book img')
         .evaluateAll((images) => Promise.all(images.map((im) => im.decode())))
@@ -38,7 +38,7 @@ try {
           .evaluate((n) => [n.scrollWidth - n.clientWidth, n.scrollHeight - n.clientHeight]),
         [0, 0],
       )
-      if ([0, 1, 3, 4, 6].includes(i)) await shot('guide' + i)
+      if ([0, 1, 3, 4, 6, 7].includes(i)) await shot('guide' + i)
       if (i === 1) await p.keyboard.press('ArrowRight')
       else await p.click('#next')
     }
@@ -53,7 +53,7 @@ try {
   }
   const reader = await b.newPage({ offline: true, viewport: { width: 390, height: 844 } })
   await reader.goto(pathToFileURL('Bassoon-Guide.html').href)
-  assert.equal(await reader.locator('.book').count(), 7)
+  assert.equal(await reader.locator('.book').count(), 8)
   await reader.locator('img').evaluateAll((images) => Promise.all(images.map((im) => im.decode())))
   assert.ok(await reader.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await reader.screenshot({ path: 'test-results/phone.png' })

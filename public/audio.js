@@ -1,4 +1,4 @@
-import { near, wetness, dodgeNow } from './game.js'
+import { near, wetness, dodgeNow, batonTime } from './game.js'
 const banks = [
   [41, 46, 50, 53, 60, 63, 65],
   [37, 41, 45, 48, 55, 60, 63, 68, 69],
@@ -114,10 +114,33 @@ function cue(from, to, len, level, delay = 0, type = 'sine', priority = false) {
   src.start(t)
   src.stop(t + len)
 }
+export function stageSound(id) {
+  if (!ctx) return
+  if (id === 'laugh') {
+    for (let i = 0; i < 5; i++) {
+      cue(330 - i * 17, 180, 0.16, 0.069, i * 0.18, 'triangle')
+      cue(1550, 720, 0.16, 0.16, i * 0.18, 'air')
+    }
+  } else if (id === 'fight') {
+    for (let i = 0; i < 5; i++) {
+      cue(i % 2 ? 460 : 180, 53, 0.21, 0.24, i * 0.32)
+      cue(3300, 430, 0.16, 0.2, i * 0.32, 'air')
+    }
+  } else if (id === 'snub') cue(304, 76, 0.57, 0.12, 0, 'triangle')
+  else if (id === 'friends') cue(1650, 490, 0.12, 0.16, 0, 'air')
+}
 function reactions(s, listen) {
   if (s.tick < previous.tick) {
     previous = {}
     nextCrowd = nextBubble = 0
+  }
+  const flightAge = batonTime(s)
+  if (s.breath && !previous.breath && s.beat < -0.6) cue(470, 3200, 0.98, 0.23, 0, 'air')
+  if (flightAge >= 0 && !(previous.flightAge >= 0)) cue(2800, 760, 0.64, 0.18, 0, 'air')
+  if (flightAge >= 1.25 && !(previous.flightAge >= 1.25)) {
+    cue(1660, 620, 0.13, 0.23, 0, 'triangle', true)
+    cue(3600, 750, 0.09, 0.21, 0, 'air', true)
+    cue(1140, 540, 0.1, 0.15, 0.19, 'triangle', true)
   }
   if (listen && dodgeNow(s) && !previous.urgent && !s.held) {
     cue(910, 1210, 0.07, 0.15, 0, 'sine', true)
@@ -165,6 +188,8 @@ function reactions(s, listen) {
   }
   const { hit, stuns, drains, perfect, heat, scold, flight, tick } = s
   previous = {
+    flightAge,
+    breath: s.breath,
     urgent: dodgeNow(s),
     flooded: s.flooded,
     restored: s.restored,

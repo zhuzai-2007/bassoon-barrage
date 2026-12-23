@@ -38,6 +38,7 @@ function condensation(s, blowing) {
     if (s.water >= 1 - 1e-9) {
       s.water = 1
       s.flooded = true
+      s.floods++
     }
     s.wetSeconds += dt * wetness(s)
   }
@@ -73,8 +74,32 @@ function impactTime(s) {
 }
 export const threat = (s) => s.eta
 export function curtain(s) {
-  const good = ensemble(s) >= 0.82
-  return !good ? 'weary' : s.hit >= 3 ? 'snub' : s.hit < 2 ? 'friends' : 'formal'
+  if (s.hit >= 6 || (s.hit >= 3 && (s.stuns || s.peak >= 0.95))) return 'fight'
+  return s.hit >= 2 ? 'snub' : 'friends'
+}
+// One draw per event, made by the owner of the simulation before the count-in.
+export function opening(s, m, random = Math.random) {
+  s.breath = random() < 0.5
+  if (random() < 0.1)
+    s.throwTick = Math.round(((s.lead + 4 * Math.floor(m.beats / 8)) * 60 * hz) / m.bpm)
+}
+export const batonTime = (s) => (s.throwTick ? (s.tick - s.throwTick) / hz : -1)
+export function finale(s, seconds = 0) {
+  const seats = [0, 1].filter((r) => accuracy(s, r) >= 0.9)
+  const start = 1.6 + seats.length * 2.45
+  const index = Math.floor((seconds - 1.6) / 2.45)
+  const seat = seats[index] ?? -1
+  const laughing = seats.includes(0) && s.hit >= 3
+  const ending = curtain(s)
+  return {
+    seat,
+    grand: seat >= 0 && accuracy(s, seat) >= 0.95,
+    laughing,
+    ending,
+    solo: seat < 0 ? 0 : seconds - 1.6 - index * 2.45,
+    duet: Math.max(0, seconds - start),
+    duration: start + (ending === 'fight' ? 3.3 : 2.65),
+  }
 }
 const unit = 0.189
 export const reach = (p) => 1.21 + unit * (p - 1)
@@ -83,6 +108,21 @@ export const center = 2.55,
 const contactPosition = 1 + (center - radius - reach(1)) / unit
 export function initial(adv = false, lead = 4, manual = false) {
   return {
+    breath: false,
+    throwTick: 0,
+    attacks: 0,
+    dips: 0,
+    scolds: 0,
+    maxWater: 0,
+    hotRun: 0,
+    hotBest: 0,
+    lastBreath: 0,
+    floods: 0,
+    resumed: false,
+    soloRun: 0,
+    soloBest: 0,
+    failRun: 0,
+    failBest: 0,
     manual,
     tongueAt: -Infinity,
     waiting: false,
@@ -267,6 +307,7 @@ export function step(s, music) {
   const oldDepth = depth(s)
   if (s.held && s.shock < 0.28) {
     if (s.duck < 0) {
+      if (s.beat >= 0) s.dips++
       s.duckStart = s.tick
       s.duck = 0
       s.dry = true
@@ -300,6 +341,8 @@ export function step(s, music) {
   if (prior && !s.eta && dx > radius) s.allClear = 0.85
   const contact = s.armed && s.speed > 1 && dx <= radius && s.beat >= 0
   if (contact) {
+    // Count only a live outward stroke reaching the upright head plane.
+    s.attacks++
     s.armed = false
     if (dx * dx + dy * dy > radius * radius && depth(s) > 0.68) {
       if (s.tick - s.duckStart <= hz * 0.12) s.closeCalls++
@@ -368,12 +411,28 @@ export function step(s, music) {
       else s.bad[r] += dt
       if (!r) {
         s.clean = false
-        if (s.anger > 0.27 && !s.scold) s.scold = 2.65
+        if (s.anger > 0.27 && !s.scold && (batonTime(s) < 0 || batonTime(s) > 1.8)) {
+          s.scold = 2.65
+          s.scolds++
+        }
       }
       if (r && s.duck >= 0) s.dry = false
       if (r && s.shock) s.loss += dt
     }
   }
+  // Count only sounding, in-tune ticks. Rests break sustained passages.
+  const accurateT = m && Math.abs(t - m) <= 0.35
+  s.maxWater = Math.max(s.maxWater, s.water)
+  s.hotRun = accurateT && s.water >= warningLevel ? s.hotRun + 1 : 0
+  s.hotBest = Math.max(s.hotBest, s.hotRun)
+  if (accurateT && s.water >= 0.95) s.lastBreath++
+  if (s.floods && t) s.resumed = true
+  const exposed = s.flooded && b
+  const accurateB = exposed && Math.abs(s.pitch[1] - b) <= 0.35
+  s.soloRun = accurateB ? s.soloRun + 1 : 0
+  s.failRun = exposed && !accurateB ? s.failRun + 1 : 0
+  s.soloBest = Math.max(s.soloBest, s.soloRun)
+  s.failBest = Math.max(s.failBest, s.failRun)
   if (s.speed <= 0) {
     if (s.pending && s.clean && s.speed === 0) s.safe++
     s.pending = false

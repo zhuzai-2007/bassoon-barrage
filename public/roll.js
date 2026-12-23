@@ -61,6 +61,30 @@ export function roll(el, s, music, r) {
   g.clip()
   for (let i = 0; i < cols; i++)
     rect(pad + i * dx, top, dx - 1, line, i === sel ? '#ffca5350' : '#ffefe510')
+  // Light reflected behind the score. Only the separate gauge carries a reading.
+  if (!r && (s.water || s.restored)) {
+    const time = s.tick * (s.drain ? 0.094 : 0.032)
+    const tint = s.restored ? '108,255,197' : s.flooded ? '255,95,89' : '60,202,255'
+    const shine = g.createLinearGradient(0, line, 0, line - (line - top) * (0.12 + 0.88 * s.water))
+    shine.addColorStop(0, 'rgba(' + tint + ',' + (0.08 + 0.19 * s.water) + ')')
+    shine.addColorStop(1, 'rgba(' + tint + ',0)')
+    rect(pad, top, notesWidth, line - top, shine)
+    for (let j = 0; j < 8; j++) {
+      const phase = (j / 8 + time * 0.024) % 1
+      g.beginPath()
+      for (let u = 0; u <= notesWidth; u += 3)
+        g.lineTo(
+          pad + u,
+          line -
+            phase * (line - top) * s.water +
+            4 * Math.sin(time + j + u * 0.055) +
+            2 * Math.cos(u * 0.12 - time),
+        )
+      g.strokeStyle = 'rgba(' + tint + ',' + 0.21 * s.water * (1 - phase) + ')'
+      g.lineWidth = 2
+      g.stroke()
+    }
+  }
   for (let i = Math.floor(s.beat); i < s.beat + 6; i++)
     rect(pad, line - (i - s.beat) * dy, w, i % 4 ? 1 : 2, i % 4 ? '#ffffff21' : '#ffdb9166')
   for (const n of music.parts[r]) {
@@ -143,12 +167,22 @@ export function roll(el, s, music, r) {
     const level = y(s.water)
     g.beginPath()
     for (let u = left; u <= right; u++)
-      g.lineTo(u, level + 1.8 * Math.sin(u * 0.19 + s.tick * 0.073))
+      g.lineTo(u, level + (2 + 3 * s.water) * Math.sin(u * 0.24 + s.tick * 0.064))
     g.lineTo(right, line)
     g.lineTo(left, line)
     g.closePath()
     g.fillStyle = s.flooded ? '#e64445' : wetness(s) ? '#db743d' : '#258eb6'
     g.fill()
+    for (let i = 0; i < 7; i++) {
+      const v = (i / 7 + s.tick * (s.drain ? 0.019 : 0.003)) % 1
+      const cy = line - v * (line - level)
+      if (cy < level + 6) continue
+      g.beginPath()
+      g.arc(x + rail * 0.26 * Math.sin(i * 8 + s.tick * 0.042), cy, 1 + (i % 3), 0, Math.PI * 2)
+      g.strokeStyle = '#fff9'
+      g.lineWidth = 1
+      g.stroke()
+    }
     rect(left, level, rail, 2, '#b8ffff')
     for (const [q, label] of [
       [1, '失声'],

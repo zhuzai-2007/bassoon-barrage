@@ -1,8 +1,8 @@
 // Render held frames from real input sequences for inspection on slow software GPUs.
 import { chromium } from 'playwright'
 import { build } from 'esbuild'
-import { initial, input, step, hz, curtain, drainKey } from '../public/game.js'
-import { song } from '../public/score.js'
+import { initial, input, step, hz, opening, finale, curtain, drainKey } from '../public/game.js'
+import { song, songs } from '../public/score.js'
 import { run } from './sim.js'
 const browser = await chromium.launch({
   executablePath: process.env.CHROME,
@@ -33,6 +33,14 @@ try {
     )
     await p.screenshot({ path: 'test-results/' + id + '.png' })
   }
+  // Reproducible draw for the rare mid-concert toss.
+  const cue = initial(),
+    music = songs[0]
+  opening(cue, music, () => 0.04)
+  while (cue.tick < hz) step(cue, music)
+  await frame(cue, 'inhale')
+  while (cue.tick < cue.throwTick + hz * 0.53) step(cue, music)
+  await frame(cue, 'baton')
   const score = song('poses', 60, 'F3/24', 'G3/24'),
     s = initial(true, 0)
   const advance = (n) => {
@@ -59,9 +67,15 @@ try {
   await frame(s, 'brush')
   advance(110)
   await frame(s, 'aside')
-  for (const mode of ['normal', 'ignore']) {
+  for (const mode of ['normal', 'ignore', 'soloist']) {
     const { state } = run(mode, undefined, false, 8, true)
-    await frame(state, curtain(state), 2.58)
+    const start = finale(state).duration - (curtain(state) === 'fight' ? 3.3 : 2.65)
+    await frame(state, curtain(state), start + 1.6)
+    if (mode === 'soloist') await frame(state, 'laugh', 2.84)
+    if (mode === 'normal') {
+      await frame(state, 'bow-t', 2.82)
+      await frame(state, 'bow-b', 5.27)
+    }
   }
 } finally {
   await browser.close()

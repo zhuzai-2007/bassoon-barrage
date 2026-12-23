@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { randomInt } from 'node:crypto'
 import { WebSocketServer } from 'ws'
 import { songs } from './public/score.js'
-import { hz, step, input, initial } from './public/game.js'
+import { hz, step, input, initial, opening } from './public/game.js'
 const mime = {
   jpg: 'image/jpeg',
   png: 'image/png',
@@ -124,6 +124,7 @@ wss.on('connection', (ws, req) => {
     if (room.ready.every(Boolean)) {
       room.start = now() + 450
       room.state = initial(room.adv, 4, room.manual)
+      opening(room.state, songs[room.song])
       all(room, { start: room.start, song: room.song, adv: room.adv, manual: room.manual })
     } else info(room)
   })
@@ -153,4 +154,6 @@ setInterval(() => {
     }
   }
 }, 1000 / 30)
-server.listen(Number(process.env.PORT) || 3000, '0.0.0.0', () => console.log('Concert hall ready'))
+server.listen(Number(process.env.PORT) || 3000, process.env.HOST || '0.0.0.0', () =>
+  console.log('Concert hall ready'),
+)

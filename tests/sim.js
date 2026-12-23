@@ -42,10 +42,13 @@ export function run(strategy, song = songs[0], adv = false, seed = 8, capture = 
     // Read ahead like a human. Begin winding up while the previous note still sounds.
     const prepared = at(song.parts[0], beat + (preparation * song.bpm) / (60 * hz))
     const upcoming = prepared?.m ? prepared : song.parts[0][prepared?.i + 1]
+    const playFar =
+      strategy === 'far' ||
+      (strategy === 'soloist' && (s.attacks < 3 || (kt === (adv ? 5 : 3) && choices.includes(kt))))
     const reachAhead =
       prepared !== a &&
       positions(upcoming?.m).at(-1) >= 6 &&
-      (strategy === 'far' ||
+      (playFar ||
         (s.water < 0.32 &&
           !song.parts[0][a.i + 1]?.m &&
           a.m &&
@@ -72,7 +75,7 @@ export function run(strategy, song = songs[0], adv = false, seed = 8, capture = 
               ? (Math.floor(t * 16) % 2) * 6
               : reachAhead
                 ? tracks(upcoming.m, 0, adv).at(-1)
-                : prank || strategy === 'far'
+                : prank || playFar
                   ? choices.at(-1)
                   : choices[0],
       )
@@ -106,7 +109,7 @@ export function run(strategy, song = songs[0], adv = false, seed = 8, capture = 
     changes,
   }
 }
-if (process.argv[1].endsWith('/sim.js'))
+if (process.argv[1]?.replaceAll('\\', '/').endsWith('/sim.js'))
   for (const song of songs) {
     console.log(
       song.title,

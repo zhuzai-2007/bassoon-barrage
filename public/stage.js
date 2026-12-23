@@ -1,6 +1,18 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { reach, center, depth, clamp, preparing, drainAngle, curtain, hz, wetness } from './game.js'
+import {
+  reach,
+  center,
+  depth,
+  clamp,
+  preparing,
+  drainAngle,
+  finale,
+  batonTime,
+  ensemble,
+  hz,
+  wetness,
+} from './game.js'
 const pi = Math.PI,
   sin = Math.sin,
   cos = Math.cos,
@@ -524,6 +536,19 @@ export function stage(canvas) {
     bass = bassoon(b.upper)
   const stick = group(c.upper)
   rod(stick, ivory, [0, 0, 0], [-0.66, 0.32, 0], 0.012)
+  const flying = group(scene)
+  rod(flying, ivory, [-0.37, 0, 0], [0.37, 0, 0], 0.022)
+  rod(flying, gold, [0.22, 0, 0], [0.37, 0, 0], 0.038)
+  const trail = Array.from({ length: 10 }, () => ball(scene, brass, 0, 0, 0, 0.02, 0.02, 0.02))
+  const dust = Array.from({ length: 17 }, (_, i) =>
+    ball(scene, i % 3 ? ivory : 0xffcf99, 0, 0, 0, 0.4, 0.4, 0.4),
+  )
+  const hands = crowd.map((p) =>
+    [-1, 1].map((d) => ({
+      palm: ball(p, 0x502438, d * 0.2, 0.32, 0, 0.058, 0.097, 0.055),
+      arm: rod(p, 0x34172a, [0, 0, 0], [0, 1, 0], 0.045),
+    })),
+  )
   const stand = group(scene, 2.09, 0, 0.48)
   rod(stand, ink, [0, 0, 0], [0, 1.23, 0], 0.026)
   for (const d of [-1, 1]) rod(stand, ink, [0, 0.22, 0], [d * 0.23, 0.015, 0], 0.022)
@@ -615,51 +640,80 @@ export function stage(canvas) {
     }
     const beat = playing ? s.beat : time * 1.13,
       phase = beat * pi * 2
-    const ending = curtain(s),
-      salute = clamp((bow - 1.91) * 3),
+    const { seat, solo, duet, ending, laughing, grand } = finale(s, bow)
+    const ease = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x))
+    const rise = ease((solo - 0.16) / 0.48) * ease((2.4 - solo) / 0.52)
+    const salute = ease((duet - 0.5) * 2.3),
       friends = ending === 'friends',
       snub = ending === 'snub'
-    const standUp = clamp(bow * 1.55),
-      nod = sin(pi * clamp((bow - 0.62) / 1.38))
+    const brawl = ending === 'fight' ? ease((duet - 0.65) * 2.4) * ease((3.26 - duet) * 2.6) : 0
+    const furious = Math.max(brawl, snub ? salute : 0, laughing && seat === 0 ? rise : 0)
+    const standUp = ease(bow * 2.5),
+      both = ease(duet * 1.9)
+    const tUp = seat === 0 ? rise : both,
+      bUp = seat === 1 ? rise : both
+    const nod = sin(pi * clamp((solo - 0.67) / 1.13)) * (grand ? 1.4 : 1)
+    const air = batonTime(s),
+      surprise = air < 0 ? 0 : ease(air * 6) * ease((1.95 - air) * 3)
+    const inhale = playing && s.breath ? sin(pi * clamp((s.beat + 4) / 3.5)) : 0
+    const invite = seat >= 0 ? ease(solo * 3) * ease((2.4 - solo) * 2) : 0
+    const turn = ease(bow * 1.6) * (1 - Math.max(invite, both))
+    const shake = friends ? 0.068 * sin(duet * 14) * salute : 0
     const drain = s.tilt * (1 - standUp),
-      dizzy = clamp(s.dizzy * 3),
+      dizzy = clamp(s.dizzy * 3) * (1 - standUp),
       duck = depth(s) * (1 - standUp),
-      shock = s.shock / 0.47,
+      shock = (s.shock / 0.47) * (1 - standUp),
       kick = sin(pi * shock),
-      anger = s.anger
+      anger = s.anger * (1 - standUp) + brawl * 0.87
     const slide = (reach(s.pos) - 1.21) * (1 - standUp)
-    const offered = snub || friends ? salute : 0
-    t.p.position.z = 0.82 * standUp
-    b.p.position.z = 0.07 + 0.82 * standUp
-    t.p.position.x = tx + 0.34 * offered
-    b.p.position.x = bx + (snub ? 0.19 : -0.34) * offered
+    const offered = salute
+    const rumble = 0.12 * brawl * sin(duet * 24)
+    t.p.position.set(tx + 0.34 * offered + 0.63 * brawl + rumble, 0, 0.72 * tUp)
+    b.p.position.set(
+      bx + (snub ? 0.12 : -0.34) * offered - 0.63 * brawl + rumble,
+      0,
+      0.07 + 0.72 * bUp,
+    )
+    dust.forEach((o, i) => {
+      const a = i * 2.4 + duet * 5
+      o.visible = brawl > 0
+      o.position.set(-0.86 + 0.96 * cos(a) + rumble, 1.44 + 0.68 * sin(a), 1.35 + 0.24 * cos(i * 7))
+      o.scale.setScalar(brawl * (0.39 + 0.13 * sin(i + duet * 16)))
+    })
     const stare = clamp(s.glare * 8) * clamp((0.5 - s.glare) * 9) * (1 - duck)
-    const scolding = clamp((s.scold - 1.78) * 4) * clamp((2.65 - s.scold) * 7)
+    const scolding =
+      (1 - standUp) * (1 - surprise) * clamp((s.scold - 1.78) * 4) * clamp((2.65 - s.scold) * 7)
     stars.forEach((o, i) => {
       const a = time * 6 + (i * pi) / 2
-      o.visible = dizzy > 0
+      o.visible = dizzy > 0 || brawl > 0
       o.position.set(0.52 * cos(a), 1.94 + 0.076 * sin(2 * a), 0.39 * sin(a))
       o.rotation.z = -time * 4
-      o.scale.setScalar(dizzy)
+      o.scale.setScalar(dizzy + brawl * 1.4)
+      if (brawl) o.position.set(-0.5 + 1.45 * cos(a), 0.61 + 1.48 * sin(a), 1.43)
     })
     const recoil = sin((pi * s.bump) / 0.42) * (1 - standUp)
     const shift = (s.aside + 0.064 * recoil) * (1 - standUp)
     b.upper.position.z = -0.7 * shift
-    const brace = sin(pi * preparing(s))
+    const brace = sin(pi * preparing(s)) * (1 - standUp)
     const ty = 1.288 + sin(phase) * 0.012,
       by = 1.086 + sin(phase + 0.25) * 0.021 - 0.68 * duck + 0.12 * kick
     const lean = sin(phase * 0.5) * 0.022
     for (const [i, m] of [t, b, c].entries()) {
       const master = i === 2
-      const mood = master ? anger : i ? s.heat : s.flooded ? 0.75 : slide * 0.31
+      const up = i ? bUp : tUp
+      const mood = master
+        ? anger
+        : i
+          ? Math.max(furious, s.heat * (1 - standUp))
+          : brawl || (s.flooded ? 0.75 * (1 - standUp) : slide * 0.31)
       const x = i === 1 ? 0.55 * duck + 0.18 * kick + shift : master ? 0.064 * sin(phase) : 0
       const y = master ? 1.128 + 0.064 * cos(phase) * (1 + anger) : i ? by : ty
-      m.upper.position.y = 0.78 + (master ? 0.41 : 0.53 * standUp)
+      m.upper.position.y = 0.78 + (master ? 0.41 + 0.075 * inhale : 0.53 * up)
       m.upper.rotation.z = master
-        ? lean - anger * 0.15
-        : -nod * 0.43 + (i ? dizzy * 0.08 * sin(time * 10) : 0)
+        ? lean - anger * 0.15 - 0.17 * surprise
+        : (seat === i ? -nod * 0.43 : 0) + rumble + (i ? dizzy * 0.08 * sin(time * 10) : 0)
       m.body.rotation.y = master
-        ? -0.88
+        ? -0.88 + turn
         : i
           ? 0.74 - 0.56 * duck + (snub ? 0.94 : -1.33) * offered
           : 0.74
@@ -669,14 +723,24 @@ export function stage(canvas) {
       m.head.rotation.set(
         i === 1 ? duck * 0.6 - kick * 0.32 : lean,
         master
-          ? -1.09 + anger * 0.42 + scolding * 0.36 * sin(time * 17)
+          ? -1.09 +
+              0.73 * inhale +
+              1.26 * turn -
+              0.4 * surprise +
+              anger * 0.42 +
+              scolding * 0.36 * sin(time * 17)
           : i
             ? 1 - (s.hit === 1 ? 1.57 : 1.96) * stare + (snub ? 1.17 : -1.97) * offered
             : 1.08 - 0.32 * drain + brace * 0.22,
         lean - (i === 1 ? duck * 0.34 : 0),
       )
+      if (seat === i) m.head.rotation.y -= rise * 0.86
+      if (i === 1 && seat === 0) m.head.rotation.y -= rise * 1.94
+      if (master) m.head.rotation.x += surprise * (air - 0.5) - inhale * 0.19
       m.skin.color.copy(m.base).lerp(new T.Color(0xff3025), mood * 0.9)
-      const proud = !master && (i ? s.smug > 0 : !!s.proud || s.pos > 6.9)
+      const proud =
+        (seat === i && rise > 0.5) ||
+        (!master && !bow && (i ? s.smug > 0 : !!s.proud || s.pos > 6.9))
       m.grin.visible = proud || (friends && salute > 0.1 && !master)
       m.mouth.visible = !m.grin.visible
       m.eyes.forEach(({ g, pupil }, j) => {
@@ -698,23 +762,28 @@ export function stage(canvas) {
           mood * 0.054 +
           (i === 1 ? 0.091 * kick : 0)
       })
-      m.mouth.scale.y = 0.035 + (master ? anger * 0.075 : i ? 0.108 * kick : 0)
+      m.mouth.scale.y =
+        0.035 + (master ? anger * 0.075 + inhale * 0.079 + surprise * 0.085 : i ? 0.108 * kick : 0)
     }
     // Move hand anchors with the rails, water key and bell, including the bow.
     horn.g.position.set(0.398, ty - 0.219 - 0.17 * standUp, 0.215 - 0.39 * standUp)
-    horn.g.rotation.set(0, 0.52 * standUp, -drainAngle(s.pos) * drain - 0.86 * standUp)
+    horn.g.rotation.set(
+      0,
+      0.52 * standUp + 0.85 * brawl,
+      -drainAngle(s.pos) * drain - 0.86 * standUp,
+    )
     horn.slide.position.x = slide
     const opening = clamp((drain - 0.68) / 0.32)
     horn.lever.rotation.z = -0.48 * opening
     const onHorn = (x, y, z) =>
       new V(x, y, z).applyQuaternion(horn.g.quaternion).add(horn.g.position)
     const hold = onHorn(0.197, 0.018, -0.16)
-    t.limbs[1](hold.toArray(), standUp)
+    t.limbs[1](hold.toArray(), tUp)
     const grab = onHorn(0.144 + slide + 0.038 * opening, -0.058 - 0.028 * opening, 0.043)
-    grab.lerp(new V(1.14, 0.51, 0.43), offered)
-    t.limbs[0](grab.toArray(), standUp)
+    grab.lerp(new V(1.14 - brawl * 0.63, 0.51 + shake + rumble * 2, 0.43), offered)
+    t.limbs[0](grab.toArray(), tUp)
     water.forEach((drop, i) => {
-      const event = s.spray[i]
+      const event = bow ? null : s.spray[i]
       drop.visible = false
       if (!event) {
         if (i === 4 && !drain && wetness(s) > 0 && s.pitch[0] && !standUp) {
@@ -742,8 +811,12 @@ export function stage(canvas) {
     // The crook stays at the lips in play. Tilt the bell to the player's left,
     // with the boot outside the right knee. Dip the reed towards its own tripod.
     const reedX = 0.382 + 0.728 * duck + shift,
-      reedY = by - 0.218 + 0.1 * duck - 0.24 * standUp
-    bass.rotation.set(-0.5 * (1 - duck), 1.46 * duck, -0.31 + 1.2 * duck)
+      reedY = by - 0.218 + 0.1 * duck - 0.15 * bUp
+    bass.rotation.set(
+      -0.5 * (1 - duck),
+      1.46 * duck,
+      -0.31 + 1.2 * duck + (seat === 1 ? 0.18 * nod : 0),
+    )
     bass.position
       .set(reedX, reedY, 0.238 + 0.532 * duck)
       .sub(new V(-0.648, 0.039, 0).applyQuaternion(bass.quaternion))
@@ -752,32 +825,73 @@ export function stage(canvas) {
         .applyQuaternion(bass.quaternion)
         .add(bass.position)
       grip.y += 0.011 * sin(phase * 2 + j)
-      if (j && friends) grip.lerp(new V(-1.13, 0.51, 0.43), offered)
+      if (j && !snub)
+        grip.lerp(new V(-1.13 + brawl * 0.63, 0.51 + shake - rumble * 2, 0.36), offered)
       if (j && snub) grip.lerp(new V(0.18, 0.55, 0.3), offered)
-      b.limbs[1 - j](grip.toArray(), standUp, duck + shift * 0.85)
+      b.limbs[1 - j](grip.toArray(), bUp, duck + shift * 0.85)
     }
     const amp = 0.187 + 0.189 * anger
     stick.position.set(-0.62 + 0.109 * sin(phase), 0.85 - amp * cos(phase), 0.29)
     stick.position.lerp(new V(-0.53, 0.75, 0.26), scolding)
     stick.rotation.z = 0.21 + 0.48 * cos(phase) * (1 - scolding)
+    stick.position.x -= 0.24 * inhale
+    stick.position.y += 0.34 * inhale
+    stick.rotation.z -= 0.38 * inhale
+    stick.rotation.z = stick.rotation.z * (1 - invite) - 0.41 * invite
+    stick.position.lerp(new V(-0.62, 1.29, 0.45), surprise)
+    stick.position.lerp(new V(-0.38, 0.48, 0.51), turn)
+    stick.position.lerp(new V(seat === 0 ? -0.99 : -0.72, 1.13, 0.45), invite)
+    stick.position.lerp(new V(-0.75, 1.3 + 0.24 * sin(time * 18), 0.34), brawl)
+    stick.visible = air < 0
+    flying.visible = air >= 0
+    const arc = (obj, u) => {
+      obj.position.set(1.81 - 2.38 * u, 2.14 - 2.1 * u + 7 * u * (1 - u), 0.38 + 1.31 * u)
+    }
+    arc(flying, clamp(air / 1.25))
+    flying.rotation.z = -0.25 * (1 - clamp(air / 1.25)) + clamp(air / 1.25) * pi * 5
+    if (air > 1.25) flying.position.y += 0.15 * sin(pi * clamp((air - 1.25) / 0.19))
+    trail.forEach((o, i) => {
+      const u = (air - i * 0.026) / 1.25
+      o.visible = u > 0 && u < 1
+      arc(o, u)
+      o.scale.setScalar(0.038 - i * 0.003)
+    })
     c.limbs[1](stick.position.toArray(), 0.88)
     c.limbs[0](
       new V(-0.424, 0.85 + 0.208 * sin(phase * 0.5) + anger * 0.25, -0.32)
         .lerp(new V(-0.28, 1.35, 0.37), scolding)
+        .lerp(new V(0.52, 1.13, 0.21), turn)
+        .lerp(new V(-0.46, 1.52 + 0.18 * cos(time * 18), -0.35), Math.max(brawl, surprise))
         .toArray(),
       0.88,
     )
+    const applause = bow ? (seat >= 0 ? (grand ? 1 : 0.8) : ensemble(s) * 0.78) : 0
     crowd.forEach((p, i) => {
       p.rotation.z = (0.079 + 0.34 * s.crowd) * sin(phase * (s.crowd > 0.4 ? 1 : 0.25) + i * 0.82)
       p.position.y = (i < 23 ? 0.19 : 0.07) + 0.11 * s.crowd * sin(time * 8 + i)
+      if (bow) {
+        p.rotation.z = (0.08 + 0.24 * furious) * sin(time * 9 + i * 0.82)
+        p.position.y =
+          (i < 23 ? 0.19 : 0.07) + (0.06 * applause + 0.068 * furious) * sin(time * 12 + i)
+      }
+      hands[i].forEach(({ palm: hand, arm }, j) => {
+        arm.visible = hand.visible = applause > (i % 11) / 13
+        hand.position.set(
+          (j ? 1 : -1) * (0.06 + 0.19 * Math.abs(sin(time * 12 + i))),
+          0.48 + 0.07 * cos(i),
+          -0.15,
+        )
+        if (hand.visible)
+          line(arm, [(j ? 1 : -1) * 0.24, 0.02, -0.06], hand.position.toArray(), 0.048)
+      })
     })
     const f = clamp((1.8 - s.flight) / 0.73)
     const fall = s.miss ? clamp((1.07 - s.flight) / 0.28) : 0
-    broken.visible = s.flight > 0 && fall === 1
+    broken.visible = !bow && s.flight > 0 && fall === 1
     broken.scale.setScalar(clamp(s.flight * 3))
-    yolk.visible = !s.miss && s.flight > 0 && f >= 1
+    yolk.visible = !bow && !s.miss && s.flight > 0 && f >= 1
     yolk.scale.setScalar(clamp(s.flight * 3))
-    egg.visible = f < 1 || (s.miss && fall < 1)
+    egg.visible = !bow && (f < 1 || (s.miss && fall < 1))
     egg.position.set(
       (s.egg % 2 ? 3 : -3) * (1 - f) + bx * f,
       0.52 + 1.29 * f + 1.65 * sin(pi * f) - 1.76 * fall,
@@ -787,7 +901,9 @@ export function stage(canvas) {
     smoke.forEach((o, i) => {
       const u = (time * 1.36 + i / 8) % 1
       o.position.set(0.32 * sin(i * 4 + u), by + 0.56 + u * 0.47, 0)
-      o.scale.setScalar(clamp((s.heat - 0.56) * 2.5) * 0.16 * (1 - u))
+      o.scale.setScalar(
+        clamp((Math.max(furious, s.heat * (1 - standUp)) - 0.56) * 2.5) * 0.16 * (1 - u),
+      )
     })
     drops.forEach((o, i) => {
       o.position.set(
@@ -801,7 +917,7 @@ export function stage(canvas) {
       const u = 2 + i * 0.416
       o.position.set(0.59 * cos(u), by + 0.63 * sin(u), 0.41)
       o.rotation.z = u - pi / 2
-      o.visible = shock > 0.41
+      o.visible = shock > 0.41 || brawl > 0.6
     })
     renderer.render(scene, camera)
     if (software) fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)

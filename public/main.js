@@ -6,6 +6,7 @@ import {
   book,
   settings,
   medals,
+  progress,
   mark,
   rank as grade,
   pct as percent,
@@ -34,6 +35,9 @@ import {
   waterPenalty,
   blocked,
   curtain,
+  opening,
+  finale,
+  batonTime,
 } from './game.js'
 import {
   validKeys,
@@ -48,7 +52,7 @@ import {
   windKeys,
 } from './controls.js'
 import { songs, lesson } from './score.js'
-import { unlock, perform, silence, volume, fxVolume, applause } from './audio.js'
+import { unlock, perform, silence, volume, fxVolume, applause, stageSound } from './audio.js'
 
 import { roll } from './roll.js'
 const $ = (id) => document.getElementById(id)
@@ -110,6 +114,7 @@ let local = false,
   best = Infinity,
   queue = [],
   bowAt = 0,
+  lastCue = '',
   practice = false,
   hold = 0,
   repeat = 0,
@@ -304,9 +309,12 @@ function archive(history = false) {
         '</b><strong>' +
         (hidden ? '隐藏彩蛋' : a.title) +
         '</strong><small>' +
-        (hidden ? '留意身后的滑管…' : a.rule) +
+        (hidden ? '演完一曲，留心舞台上的意外…' : a.rule) +
         '</small>' +
-        (got ? '<em>' + label(got) + '</em>' : '') +
+        (!hidden && progress(a.id, totals)
+          ? '<small class="tally">' + progress(a.id, totals) + '</small>'
+          : '') +
+        (got ? '<em>首次 · ' + label(got) + '</em>' : '') +
         '</article>'
       )
     })
@@ -322,13 +330,17 @@ function archive(history = false) {
         mark(r.avg) +
         (r.b != null ? '　巴松 ' + mark(r.b) : '') +
         (r.t != null ? '　长号 ' + mark(r.t) : '') +
-        '</small><em>击中 ' +
+        '</small><em>长号攻击 ' +
+        (r.attacks ?? '—') +
+        ' · 得手 ' +
         Number(r.hit) +
-        '（无损 ' +
+        '（无损攻击 ' +
         Number(r.safe) +
-        '） · 闪避 ' +
+        '）<br>巴松闪避 ' +
+        (r.dips ?? '—') +
+        ' · 成功躲避 ' +
         Number(r.avoid) +
-        '（无损 ' +
+        '（无损闪避 ' +
         Number(r.perfect) +
         '） · 红温 ' +
         Math.round(100 * r.peak) +
@@ -367,7 +379,9 @@ function archive(history = false) {
         btn('history', '演出纪录', history ? 'on' : '') +
         '<p>' +
         (persistent ? '仅保存在当前浏览器' : '存储不可用，离开页面后记录会丢失') +
-        (history ? ' · 各项分别取最高值，事故按整场统计' : ' · 正式演出结束时颁发') +
+        (history
+          ? ' · 各项独立取单场最高，— 表示旧档未记录'
+          : ' · 正式演出结束时颁发，铜 / 银 / 金依次进阶') +
         '</p>' +
         '<div class="collection">' +
         (history ? past || '<p>首场演出还在等你上台。</p>' : wall) +
@@ -437,7 +451,17 @@ function highlights() {
     '</small>' +
     (fresh.length
       ? '<div>新获荣誉　' +
-        fresh.map((a) => '<span>✦ ' + cast[a.seat] + ' · ' + a.title + '</span>').join(' ') +
+        fresh
+          .map(
+            (a) =>
+              '<span>✦ ' +
+              cast[a.seat] +
+              ' · ' +
+              a.title +
+              (['dryPipe', 'steam'].includes(a.id) ? ' · ' + progress(a.id, book.totals) : '') +
+              '</span>',
+          )
+          .join(' ') +
         '</div>'
       : '') +
     (persistent ? '' : '<small>本地存储不可用，仅本次有效</small>') +
@@ -675,6 +699,7 @@ function begin(at = clock() + 150) {
   music = practice ? lesson : songs[index]
   review = null
   s = initial(adv && (online || local || !role), 4, manual && (local || online || !!role))
+  if (!practice && !online) opening(s, music)
   bots = online || local ? [] : [player(1 - role, style)]
   silence()
   messageOff()
@@ -727,6 +752,11 @@ function arrow() {
   action(remoteChoice, 0)
 }
 function back() {
+  if (mode === 'bow') {
+    silence()
+    result()
+    return
+  }
   if (mode === 'controls') {
     return returnMenu()
   }
@@ -935,14 +965,8 @@ function update() {
     silence()
     applause(ensemble(s))
     bowAt = t
-    screen(
-      'bow',
-      '',
-      music.title +
-        '　·　' +
-        { friends: '握手谢幕', snub: '拒绝握手', weary: '总算吹完了', formal: '谢幕' }[curtain(s)],
-      '离场',
-    )
+    lastCue = ''
+    screen('bow', '<div id="salute"></div>', music.title + '　·　谢幕', '跳过谢幕 · Esc')
   }
 }
 setInterval(update, 12)
@@ -950,16 +974,11 @@ function result() {
   const pct = (r) => (accuracy(s, r) * 100).toFixed(1) + '%'
   const avg = ensemble(s)
   const rank = grade(avg)
-  const relation =
-    s.hit >= 4
-      ? '濒临决裂'
-      : s.hit >= 2
-        ? '申请换座'
-        : s.hit
-          ? '心有芥蒂'
-          : s.avoid
-            ? '有惊无险'
-            : '相敬如宾'
+  const relation = {
+    friends: s.hit ? '握手言和' : '相敬如宾',
+    snub: '拒绝握手',
+    fight: '大打出手',
+  }[curtain(s)]
   const remark =
     avg < 0.62
       ? '指挥请求将这首曲子列为禁曲。'
@@ -990,15 +1009,8 @@ function result() {
           ? '<small>积水影响音色 · 合奏 −' + (100 * waterPenalty(s)).toFixed(1) + ' 分</small>'
           : '') +
         row('同事关系', relation) +
-        '击中 ' +
-        s.hit +
-        '（无损 ' +
-        s.safe +
-        '）　闪避 ' +
-        s.avoid +
-        '（无损 ' +
-        s.perfect +
-        '）<p>遇袭损失 ' +
+        `<div class="tactics"><div>长号攻击 <b>${s.attacks}</b>　得手 <b>${s.hit}</b></div><div>巴松闪避 <b>${s.dips}</b>　成功躲避 <b>${s.avoid}</b></div></div>
+        <small>无损攻击 ${s.safe} · 无损闪避 ${s.perfect}（自身无错音或断音）</small><p>遇袭损失 ` +
         s.loss.toFixed(1) +
         ' 秒　·　最高红温 ' +
         Math.round(s.peak * 100) +
@@ -1033,6 +1045,8 @@ function result() {
   on('end', home)
 }
 function hint() {
+  if (s.breath && s.beat < -0.6) return '指挥：「跟我一起呼吸」'
+  if (batonTime(s) >= 0 && batonTime(s) < 1.6 && !s.flooded && !s.eta) return '指挥：我的棒？！'
   if (!role || local) {
     if (s.flooded)
       return s.drain ? '继续排水，降到 64% 即可松开' : '积水过多，按住 ' + name(7) + ' 排水'
@@ -1092,13 +1106,41 @@ function hint() {
 }
 function frame() {
   const now = clock()
-  if (mode === 'bow' && now - bowAt > 3450) result()
+  if (mode === 'bow') {
+    const elapsed = (now - bowAt) / 1000
+    const { seat, solo, duet, grand, laughing, ending, duration } = finale(s, elapsed)
+    if (elapsed >= duration) result()
+    else {
+      const laugh = seat === 0 && laughing && solo > 0.65
+      const caption = duet
+        ? {
+            fight: '指挥：两位！先把乐器放好！',
+            snub: '巴松：这只手，刚才伸得够远了。',
+            friends: '握手言和　·　下场还坐一起',
+          }[ending]
+        : laugh
+          ? '全场哄笑　·　掌声送给加害者'
+          : seat >= 0
+            ? cast[seat] +
+              '　' +
+              percent(accuracy(s, seat)) +
+              (grand ? '　✦ 掌声雷动' : '　起立致谢')
+            : '全曲终　·　向观众致意'
+      if ($('salute').textContent !== caption) $('salute').textContent = caption
+      const cue = laugh ? 'laugh' : seat >= 0 ? 'seat' + seat : duet > 0.88 ? ending : ''
+      if (cue && cue !== lastCue) {
+        lastCue = cue
+        if (cue.startsWith('seat')) applause(grand ? 1 : 0.74)
+        else stageSound(cue)
+      }
+    }
+  }
   draw(s, mode, now * 0.001, mode === 'bow' ? (now - bowAt) * 0.001 : 0)
   if (mode === 'play') {
     roll($('roll'), s, music, local ? 1 : role)
     if (local) roll($('second'), s, music, 0)
     const danger = (local || role) && threat(s)
-    const counters = '<span>闪避 ' + s.avoid + '</span><b>✦</b><i>击中 ' + s.hit + '</i>'
+    const counters = '<span>躲开 ' + s.avoid + '</span><b>✦</b><i>得手 ' + s.hit + '</i>'
     if ($('scoreline').innerHTML !== counters) $('scoreline').innerHTML = counters
     $('warning').classList.toggle('active', !!danger)
     $('warning').classList.toggle('early', !!danger && !dodgeNow(s))
