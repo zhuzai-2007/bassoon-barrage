@@ -3,3 +3,17 @@ node_modules/
 public/dist/
 *.webm
 Bassoon-Barrage.html
+
+.delivery/
+.env*
+!.env.example
+*.pem
+*.key
+*.bundle
+*.log
+.cache/
+_site/
+test-results/
+playwright-report/
+.DS_Store
+Thumbs.db

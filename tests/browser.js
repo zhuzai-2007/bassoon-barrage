@@ -2,7 +2,7 @@ import { chromium } from 'playwright'
 import { writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 const browser = await chromium.launch({
-  executablePath: process.env.CHROME || '/usr/bin/chromium',
+  executablePath: process.env.CHROME,
   args: ['--enable-unsafe-swiftshader', '--disable-background-timer-throttling'],
 })
 const errors = []
@@ -56,7 +56,7 @@ async function page() {
   return p
 }
 const wait = (t) => new Promise((r) => setTimeout(r, t))
-const shot = (p, name) => p.screenshot({ path: 'docs/' + name + '.png', timeout: 45000 })
+const shot = (p, name) => p.screenshot({ path: 'test-results/' + name + '.png', timeout: 45000 })
 async function end(p, name) {
   await p.waitForSelector('#again', { timeout: 65000 })
   const result = await p.locator('.result').innerText()

@@ -6,7 +6,9 @@
     "test": "node --test tests/*.test.js",
     "start": "node server.js",
     "build": "esbuild public/main.js --bundle --minify --outfile=public/dist/game.js && esbuild public/renderer.js --bundle --minify --outfile=public/dist/renderer.js",
-    "check": "tsc --noEmit --allowJs --checkJs --skipLibCheck --target es2022 --module nodenext public/*.js public/*.d.ts server.js",
+    "check": "tsc -p tsconfig.json",
+    "dev": "npm run build && npm start",
+    "pages": "npm run build && node pages.js",
     "portable": "npm run build && node portable.js"
   },
   "keywords": [],

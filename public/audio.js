@@ -41,7 +41,7 @@ export async function unlock() {
       banks.flatMap((bank, r) =>
         bank.map(async (m) => {
           const id = 'TB'[r] + m
-          const path = '/snd/' + id + '.mp3'
+          const path = './snd/' + id + '.mp3'
           const response = await fetch(
             typeof offlineSounds === 'undefined' ? path : offlineSounds[path],
           )

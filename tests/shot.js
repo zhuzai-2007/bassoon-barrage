@@ -1,6 +1,6 @@
 import { chromium } from 'playwright'
 const b = await chromium.launch({
-  executablePath: '/usr/bin/chromium',
+  executablePath: process.env.CHROME,
   args: ['--enable-unsafe-swiftshader'],
 })
 const p = await b.newPage({ viewport: { width: 1152, height: 720 } })
@@ -10,5 +10,5 @@ p.on('console', (m) => {
 })
 await p.goto('http://localhost:3000')
 await p.waitForTimeout(1200)
-await p.screenshot({ path: 'docs/home.png' })
+await p.screenshot({ path: 'test-results/home.png' })
 await b.close()

@@ -12,7 +12,7 @@ function failed() {
   ui.innerHTML =
     '<div class="veil">无法启动 3D 舞台，请使用支持 WebGL 2 的新版桌面浏览器并刷新。</div>'
 }
-const painter = new Worker(typeof offlineStage === 'undefined' ? '/dist/renderer.js' : offlineStage)
+const painter = new Worker(typeof offlineStage === 'undefined' ? './dist/renderer.js' : offlineStage)
 painter.onerror = failed
 painter.onmessage = () => {
   busy = false
@@ -112,7 +112,9 @@ function home() {
     'home',
     '<div class="logo"><h1>巴松生存指南</h1><div class="en">BASSOON BARRAGE</div></div><nav>' +
       btn('solo', '单人排练', 'hot') +
-      btn('duo', '双人合奏') +
+      (document.documentElement.hasAttribute('data-static')
+        ? btn('duo', '双人合奏（静态版暂不可用）', '', true)
+        : btn('duo', '双人合奏')) +
       btn('lesson', '♪　第一次来？后台试音', 'link') +
       '</nav>',
   )

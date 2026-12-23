@@ -3,12 +3,12 @@ const read = (p) => readFileSync(p, 'utf8')
 const data = (p, mime) => 'data:' + mime + ';base64,' + readFileSync(p).toString('base64')
 const assets = Object.fromEntries(
   readdirSync('public/snd').map((file) => [
-    '/snd/' + file,
+    './snd/' + file,
     data('public/snd/' + file, 'audio/mpeg'),
   ]),
 )
 const style = read('public/style.css').replace(
-  '/title.woff2',
+  './title.woff2',
   data('public/title.woff2', 'font/woff2'),
 )
 const licenses = ['node_modules/three/LICENSE', 'docs/VSCO-LICENSE', 'docs/FONT-LICENSE']

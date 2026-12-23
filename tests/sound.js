@@ -3,7 +3,7 @@ import { build } from 'esbuild'
 import { writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 const b = await chromium.launch({
-  executablePath: process.env.CHROME || '/usr/bin/chromium',
+  executablePath: process.env.CHROME,
   args: ['--autoplay-policy=no-user-gesture-required'],
 })
 try {

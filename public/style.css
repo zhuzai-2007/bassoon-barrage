@@ -1,6 +1,6 @@
 @font-face {
   font-family: brush;
-  src: url(/title.woff2);
+  src: url(./title.woff2);
 }
 * {
   box-sizing: border-box;
