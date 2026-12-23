@@ -84,8 +84,9 @@ try {
     await wait(3300)
     for (let i = 0; i < 5; i++) {
       for (let j = 0; j < 6; j++) await a.keyboard.press('ArrowRight')
-      if (i % 2) await b.keyboard.press('Space')
+      if (i % 2) await b.keyboard.down('Space')
       await wait(870)
+      if (i % 2) await b.keyboard.up('Space')
       await wait(700)
       for (let j = 0; j < 6; j++) await a.keyboard.press('ArrowLeft')
       await wait(900)
@@ -125,9 +126,10 @@ try {
     if (bass) {
       await p.keyboard.press('KeyD')
       await wait(780)
-      await p.keyboard.press('Space')
+      await p.keyboard.down('Space')
       await wait(240)
       await shot(p, 'action')
+      await p.keyboard.up('Space')
       await p.keyboard.press('KeyA')
     } else {
       await p.keyboard.down('ArrowRight')

@@ -1,8 +1,11 @@
 import { tracks, label, zones, positions } from './score.js'
+import { name } from './controls.js'
+import { threat } from './game.js'
 export function roll(el, s, music, r) {
   const w = el.clientWidth,
     h = el.clientHeight,
-    d = devicePixelRatio
+    d = Math.min(2, devicePixelRatio)
+  if (!w || !h) return
   if (el.width !== Math.round(w * d) || el.height !== Math.round(h * d)) {
     el.width = w * d
     el.height = h * d
@@ -11,115 +14,132 @@ export function roll(el, s, music, r) {
   g.setTransform(d, 0, 0, d, 0, 0)
   g.clearRect(0, 0, w, h)
   const adv = !r && s.adv,
-    rows = r ? 3 : adv ? 7 : 4
-  const left = w * 0.17,
-    cursor = w * 0.318,
-    dx = (w - cursor) / 6.1,
-    dy = (h - 10) / rows
-  const part = music.parts[r],
-    n = part[s.notes[r]],
-    actual = s.pitch[r]
-  const good = !n?.m || Math.abs(actual - n.m) < 0.35
-  const gold = '#ffd582',
-    mint = '#78e6ce',
-    red = '#ff7a73',
-    cream = '#fff3d4'
-  const text = (str, x, y, color, size = 14, align = 'center') => {
+    cols = r ? 3 : adv ? 7 : 4
+  const pad = 6,
+    dx = (w - 2 * pad) / cols,
+    top = Math.min(72, h * 0.137),
+    line = h * 0.74,
+    dy = (line - top) / 5
+  const note = music.parts[r][s.notes[r]],
+    sel = s.keys[r],
+    good = !note?.m || Math.abs(s.pitch[r] - note.m) < 0.35
+  const gold = '#ffd380',
+    mint = '#74ead2',
+    red = '#ff7969',
+    cream = '#fff2cf',
+    orange = '#ff9b55'
+  const size = Math.max(12, Math.min(w / 13, 17, h * 0.031)),
+    small = Math.min(size, dx * 0.43)
+  const text = (str, x, y, color = cream, px = size, max = w - 10) => {
     g.textBaseline = 'middle'
-    g.textAlign = align
+    g.textAlign = 'center'
     g.fillStyle = color
-    g.font = 'bold ' + size + 'px sans-serif'
-    g.fillText(str, x, y)
+    g.font = 'bold ' + px + 'px sans-serif'
+    g.fillText(str, x, y, max)
   }
-  const size = Math.min(w * 0.014, h * 0.111)
-  text(r ? '巴松   A S D' : '长号   ← →', left * 0.46, h * 0.17, gold, size)
-  text(n ? label(n.m) : '预备', left * 0.46, h * 0.43, good ? cream : red, size * 1.68)
-  text(
-    r
-      ? s.waiting
-        ? '按音区键吐音'
-        : s.shock
-          ? '破音！'
-          : s.duck >= 0
-            ? '涮哨片…'
-            : ['低音区', '中音区', '高音区'][s.keys[1]]
-      : '实际  ' + s.pos.toFixed(1) + ' 把',
-    left * 0.46,
-    h * 0.68,
-    good ? mint : red,
-    size * 0.91,
-  )
-  text(
-    r ? '空格  ·  低头' : adv ? '七把位' : '分区自动选把',
-    left * 0.46,
-    h * 0.87,
-    '#d7bace',
-    size * 0.77,
-  )
-  const selected = s.keys[r],
-    font = Math.min(dy * 0.65, size * 0.93)
-  for (let i = 0; i < rows; i++) {
-    const y = 5 + i * dy
-    g.fillStyle = i === selected ? '#80533988' : '#ffe0b00b'
-    g.fillRect(left * 0.9, y, w, dy - 2)
-    text(
-      r ? ['A  低', 'S  中', 'D  高'][i] : adv ? String(i + 1) : zones[i].join(' · '),
-      left * 1.06,
-      y + dy / 2,
-      i === selected ? gold : '#bd9cae',
-      font,
-    )
+  const rect = (x, y, a, b, c, z = 0) => {
+    g.fillStyle = c
+    g.beginPath()
+    g.roundRect(x, y, a, b, z)
+    g.fill()
   }
+  const mid = (i) => pad + (i + 0.5) * dx
+  text(r ? '巴 松' : '长 号', w / 2, top * 0.3, gold, size * 1.22)
+  text(
+    r ? (s.manual ? '进阶 · 吐音' : '基础 · 连奏') : adv ? '进阶 · 七把位' : '基础 · 四区',
+    w / 2,
+    top * 0.72,
+    '#d6bcc4',
+    size * 0.8,
+  )
   g.save()
   g.beginPath()
-  g.rect(left * 1.23, 0, w, h)
+  g.rect(pad, top, w - pad * 2, line - top + h * 0.04)
   g.clip()
-  for (let i = Math.floor(s.beat) - 2; i < s.beat + 7; i++) {
-    g.fillStyle = i % 4 ? '#ffffff12' : '#ffffff44'
-    g.fillRect(cursor + (i - s.beat) * dx, 0, 1, h)
-  }
-  for (const note of part) {
-    const x = cursor + (note.at - s.beat) * dx,
-      width = (note.end - note.at) * dx - 4
-    if (x > w || x + width < left) continue
-    if (!note.m) {
-      text('休', x + width / 2, h / 2, cream, font)
+  for (let i = 0; i < cols; i++)
+    rect(pad + i * dx, top, dx - 1, line, i === sel ? '#ffca5350' : '#ffefe510')
+  for (let i = Math.floor(s.beat); i < s.beat + 6; i++)
+    rect(pad, line - (i - s.beat) * dy, w, i % 4 ? 1 : 2, i % 4 ? '#ffffff21' : '#ffdb9166')
+  for (const n of music.parts[r]) {
+    const end = line - (n.at - s.beat) * dy,
+      y = line - (n.end - s.beat) * dy
+    if (y > line + h * 0.04 || end < top) continue
+    if (!n.m) {
+      rect(pad, y + 1, w - pad * 2, end - y - 2, '#341931dc')
+      text('𝄽  休止', w / 2, (y + end) / 2, cream, size)
       continue
     }
-    for (const j of tracks(note.m, r, adv)) {
-      const y = 5 + j * dy
-      g.fillStyle = note === n ? (good ? gold : red) : !r && j === rows - 1 ? '#ffaa71' : mint
-      g.beginPath()
-      g.roundRect(x, y + 2, width, dy - 5, Math.min(7, dy / 3))
-      g.fill()
+    for (const j of tracks(n.m, r, adv)) {
+      const color = n === note && j === sel ? gold : !r && j >= (adv ? 5 : 3) ? orange : mint
+      rect(mid(j) - dx / 2 + 2, y + 2, dx - 4, end - y - 4, color, Math.min(7, dx / 5))
       text(
-        (s.manual && note.tongue ? '◆' : '') + label(note.m),
-        x + Math.min(width / 2, 29),
-        y + dy / 2,
-        '#22142b',
-        font,
+        (s.manual && n.tongue ? '◆' : '') + label(n.m),
+        mid(j),
+        Math.max(y + small * 0.76, Math.min(line - small, end - small - 0.5)),
+        '#21172b',
+        small,
+        dx - 5,
       )
     }
   }
-  if (r) {
-    for (const other of music.parts[0]) {
-      const x = cursor + (other.at - s.beat) * dx
-      if (x < left || x > w || !(positions(other.m).at(-1) >= 6)) continue
-      g.fillStyle = '#ffa557'
-      g.beginPath()
-      g.moveTo(x - 6, 0)
-      g.lineTo(x + 6, 0)
-      g.lineTo(x, 10)
-      g.fill()
+  if (r)
+    for (const n of music.parts[0]) {
+      const y = line - (n.at - s.beat) * dy
+      if (positions(n.m).at(-1) >= 6 && y >= top && y <= line) {
+        rect(pad, y - 2, w - 2 * pad, 3, '#ff9628bb')
+        for (const side of [1, -1]) {
+          const x = side === 1 ? pad : w - pad
+          g.fillStyle = orange
+          g.beginPath()
+          g.moveTo(x, y - 9)
+          g.lineTo(x + side * 14, y)
+          g.lineTo(x, y + 9)
+          g.fill()
+        }
+      }
     }
-  }
-  g.fillStyle = '#10081999'
-  g.fillRect(left, 0, cursor - left, h)
-  g.fillStyle = cream
-  g.fillRect(cursor - 1.5, 0, 3, h)
-  g.fillStyle = good ? gold : red
-  g.beginPath()
-  g.arc(cursor, 5 + (selected + 0.5) * dy, Math.min(7, dy * 0.36), 0, Math.PI * 2)
-  g.fill()
   g.restore()
+  rect(0, line - 1.5, w, 3, cream)
+  const active = good ? gold : red
+  g.beginPath()
+  g.arc(mid(sel), line, 7, 0, Math.PI * 2)
+  g.fillStyle = active
+  g.fill()
+  g.strokeStyle = '#2c1424'
+  g.lineWidth = 2
+  g.stroke()
+  for (let j = 0; j < cols; j++) {
+    if (j === sel) rect(mid(j) - dx * 0.48, line + h * 0.047, dx * 0.96, h * 0.064, active, 6)
+    text(
+      r ? name(j) : adv ? String(j + 1) : zones[j].join('·'),
+      mid(j),
+      line + h * 0.08,
+      j === sel ? '#321327' : cream,
+      size,
+      dx - 4,
+    )
+  }
+  const status = r
+    ? s.shock
+      ? '破音'
+      : s.duck >= 0
+        ? s.held
+          ? '涮哨片'
+          : '抬头'
+        : s.waiting
+          ? '吐音'
+          : ['低音', '中音', '高音'][sel]
+    : s.drain
+      ? '排水'
+      : s.pos.toFixed(1) + ' 把'
+  text((note ? label(note.m) : '预备') + '  ·  ' + status, w / 2, h * 0.902, active, size * 1.08)
+  text(
+    r
+      ? name(3) + ' / ' + name(4) + '  低头'
+      : name(5) + ' ' + name(6) + ' 换把　' + name(7) + ' 排水',
+    w / 2,
+    h * 0.966,
+    r && threat(s) ? red : cream,
+    size * 0.82,
+  )
 }

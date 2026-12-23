@@ -8,9 +8,7 @@ let ctx,
   load,
   level = 0.68,
   voices = [],
-  last = -10,
-  hits = 0,
-  egg = 0
+  last = -10
 const samples = {}
 export function volume(v) {
   level = v
@@ -22,6 +20,12 @@ export async function unlock() {
     master = ctx.createGain()
     master.gain.value = level
     const limit = ctx.createDynamicsCompressor()
+    noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
+    const air = noise.getChannelData(0)
+    for (let i = 0; i < air.length; i++) air[i] = Math.random() * 2 - 1
+    effects = ctx.createGain()
+    effects.gain.value = fxLevel
+    effects.connect(limit)
     master.connect(limit).connect(ctx.destination)
     const room = ctx.createConvolver(),
       buf = ctx.createBuffer(2, ctx.sampleRate * 1.45, ctx.sampleRate)
@@ -65,35 +69,97 @@ function stop(r, time) {
 export function silence() {
   if (ctx) for (let r = 0; r < 2; r++) stop(r, ctx.currentTime)
   last = -10
-  hits = egg = 0
+  for (const source of active) source.stop()
+  active.clear()
 }
-function knock(freq, amount, len) {
-  const o = ctx.createOscillator(),
-    e = ctx.createGain(),
-    t = ctx.currentTime
-  o.frequency.value = freq
-  o.frequency.exponentialRampToValueAtTime(freq * 0.42, t + len)
-  e.gain.value = amount
-  e.gain.exponentialRampToValueAtTime(0.0001, t + len)
-  o.connect(e).connect(master)
-  o.start()
-  o.stop(t + len)
+let effects,
+  noise,
+  fxLevel = 0.58,
+  previous = {},
+  nextCrowd = 0
+const active = new Set()
+export function fxVolume(v) {
+  fxLevel = v
+  if (effects) effects.gain.setTargetAtTime(v, ctx.currentTime, 0.02)
+}
+// Short descending or rising chirps. Filtered air shares a single noise buffer.
+function cue(from, to, len, level, delay = 0, type = 'sine') {
+  if (active.size >= 10) return
+  const t = ctx.currentTime + delay,
+    env = ctx.createGain()
+  let src, pitch
+  if (type === 'air') {
+    src = ctx.createBufferSource()
+    src.buffer = noise
+    const band = ctx.createBiquadFilter()
+    band.type = 'bandpass'
+    band.Q.value = 0.85
+    pitch = band.frequency
+    src.connect(band).connect(env)
+  } else {
+    src = ctx.createOscillator()
+    src.type = type
+    pitch = src.frequency
+    src.connect(env)
+  }
+  pitch.setValueAtTime(from, t)
+  pitch.exponentialRampToValueAtTime(to, t + len)
+  env.gain.setValueAtTime(0, t)
+  env.gain.linearRampToValueAtTime(level, t + Math.min(0.015, len * 0.09))
+  env.gain.exponentialRampToValueAtTime(0.0001, t + len)
+  env.connect(effects)
+  active.add(src)
+  src.onended = () => active.delete(src)
+  src.start(t)
+  src.stop(t + len)
+}
+function reactions(s) {
+  if (s.tick < previous.tick) {
+    previous = {}
+    nextCrowd = 0
+  }
+  if (s.hit > (previous.hit || 0)) {
+    cue(280, 64, 0.18, 0.29)
+    cue(2850, 850, 0.115, 0.24, 0, 'air')
+    cue(165, 108, 0.31, 0.084, 0.12, 'triangle')
+  }
+  if (s.stuns > (previous.stuns || 0))
+    for (let j = 0; j < 4; j++) cue(790 + j * 135, 1080 - j * 120, 0.19, 0.059, 0.15 + j * 0.095)
+  if (s.drains > (previous.drains || 0)) {
+    cue(1560, 450, 0.07, 0.08, 0.135)
+    cue(2900, 390, 0.42, 0.13, 0.18, 'air')
+    for (let j = 0; j < 3; j++) cue(380 + j * 77, 1090, 0.123, 0.09, 0.42 + j * 0.071)
+  }
+  if (s.perfect > (previous.perfect || 0)) cue(620, 1180, 0.21, 0.046)
+  if (s.heat > 0.72 && !(previous.heat > 0.72)) cue(6400, 2800, 0.65, 0.117, 0.18, 'air')
+  if (s.scold > previous.scold) {
+    cue(1530, 740, 0.085, 0.16)
+    cue(240, 94, 0.46, 0.068, 0.09, 'triangle')
+    cue(710, 315, 0.41, 0.13, 0.1, 'air')
+  }
+  if (s.crowd > 0.39 && ctx.currentTime >= nextCrowd) {
+    nextCrowd = ctx.currentTime + 4.5
+    cue(920, 400, 0.81, 0.2, 0, 'air')
+    cue(224, 169, 0.82, 0.05, 0.08, 'triangle')
+    cue(180, 130, 0.68, 0.035, 0.14)
+  }
+  const impact = s.miss ? 0.79 : 1.07
+  if (previous.flight > impact && s.flight <= impact) {
+    cue(4300, 750, 0.22, 0.25, 0, 'air')
+    cue(163, 45, 0.24, 0.175, 0.028)
+  }
+  const { hit, stuns, drains, perfect, heat, scold, flight, tick } = s
+  previous = { hit, stuns, drains, perfect, heat, scold, flight, tick }
 }
 export function perform(s, music) {
   if (!ctx) return
   const t = ctx.currentTime + 0.015
   if (s.beat < 0 && Math.floor(s.beat) > last) {
     last = Math.floor(s.beat)
-    knock(last === -1 ? 1380 : 950, 0.18, 0.09)
+    const f = last === -1 ? 1380 : 950
+    cue(f, f * 0.42, 0.09, 0.18)
   }
-  if (s.hit > hits) {
-    hits = s.hit
-    knock(245, 0.35, 0.15)
-  }
-  if (s.egg > egg) {
-    egg = s.egg
-    knock(120, 0.24, 0.39)
-  }
+  reactions(s)
   for (let r = 0; r < 2; r++) {
     const n = music.parts[r][s.notes[r]],
       pitch = s.pitch[r]
@@ -142,6 +208,8 @@ export function applause(quality) {
   band.type = 'bandpass'
   band.frequency.value = 1250
   band.Q.value = 0.64
-  src.connect(band).connect(master)
+  active.add(src)
+  src.onended = () => active.delete(src)
+  src.connect(band).connect(effects)
   src.start()
 }

@@ -1,0 +1,58 @@
+// Render held frames from real input sequences for inspection on slow software GPUs.
+import { chromium } from 'playwright'
+import { build } from 'esbuild'
+import { initial, input, step, hz, curtain, drainKey } from '../public/game.js'
+import { song } from '../public/score.js'
+import { run } from './sim.js'
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME,
+  args: ['--enable-unsafe-swiftshader'],
+})
+try {
+  const p = await browser.newPage({ viewport: { width: 900, height: 510 } })
+  await p.setContent('<style>body{margin:0}canvas{width:100%;height:100%}</style><canvas></canvas>')
+  const js = await build({
+    stdin: {
+      contents:
+        "import {stage} from './public/stage.js';window.draw=stage(document.querySelector('canvas'))",
+      resolveDir: process.cwd(),
+    },
+    bundle: true,
+    write: false,
+  })
+  await p.addScriptTag({ content: js.outputFiles[0].text })
+  async function frame(s, id, bow = 0) {
+    await p.evaluate(
+      async (args) => {
+        for (let i = 0; i < 4; i++) {
+          window.draw(...args)
+          await new Promise((r) => setTimeout(r, 120))
+        }
+      },
+      [s, bow ? 'bow' : 'play', s.tick / hz, bow, 900, 510, 1],
+    )
+    await p.screenshot({ path: 'test-results/' + id + '.png' })
+  }
+  const score = song('poses', 60, 'F3/12', 'G3/12'),
+    s = initial(true, 0)
+  const advance = (n) => {
+    for (let i = 0; i < n; i++) step(s, score)
+  }
+  input(s, 0, drainKey)
+  advance(52)
+  await frame(s, 'valve')
+  advance(60)
+  for (let i = 0; i < 3; i++) {
+    input(s, 0, 6)
+    advance(72)
+    await frame(s, ['ouch', 'glare', 'stars'][i])
+    input(s, 0, 0)
+    advance(71)
+  }
+  for (const mode of ['normal', 'ignore']) {
+    const { state } = run(mode, undefined, false, 8, true)
+    await frame(state, curtain(state), 2.58)
+  }
+} finally {
+  await browser.close()
+}

@@ -1,6 +1,6 @@
-import { initial, hz, player, input, step, accuracy } from '../public/game.js'
+import { initial, hz, player, input, step, accuracy, curtain } from '../public/game.js'
 import { songs, tracks, positions } from '../public/score.js'
-export function run(strategy, song = songs[0], adv = false, seed = 8) {
+export function run(strategy, song = songs[0], adv = false, seed = 8, capture = false) {
   const s = initial(adv),
     random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const bots = [player(0, 1, random), player(1, 1, random)]
@@ -49,6 +49,7 @@ export function run(strategy, song = songs[0], adv = false, seed = 8) {
       if (b.m) input(s, 1, wild ? Number(b.m < 48) + 1 : tracks(b.m, 1, false)[0])
       if (strategy === 'duck' || (strategy === 'trick' && !b.m && s.speed > 0 && s.armed && far))
         input(s, 1, 3)
+      else if (strategy === 'trick' && s.held && (!s.armed || b.m)) input(s, 1, 4)
     }
     changes += Number(s.keys[1] !== kb)
     shifts += Number(s.keys[0] !== kt)
@@ -57,6 +58,8 @@ export function run(strategy, song = songs[0], adv = false, seed = 8) {
   }
   return {
     mode: strategy,
+    ...(capture ? { state: s } : {}),
+    ending: curtain(s),
     T: +(accuracy(s, 0) * 100).toFixed(1),
     B: +(accuracy(s, 1) * 100).toFixed(1),
     hit: s.hit,

@@ -1,6 +1,20 @@
-import { initial, step, input, player, hz, accuracy, clamp } from './game.js'
+import {
+  initial,
+  step,
+  input,
+  player,
+  hz,
+  accuracy,
+  clamp,
+  threat,
+  duckDown,
+  duckUp,
+  drainKey,
+  curtain,
+} from './game.js'
+import { keys, name, keyName, actions, assign, reset, bassKeys, windKeys } from './controls.js'
 import { songs, lesson } from './score.js'
-import { unlock, perform, silence, volume, applause } from './audio.js'
+import { unlock, perform, silence, volume, fxVolume, applause } from './audio.js'
 
 import { roll } from './roll.js'
 const $ = (id) => document.getElementById(id)
@@ -12,10 +26,13 @@ function failed() {
   ui.innerHTML =
     '<div class="veil">无法启动 3D 舞台，请使用支持 WebGL 2 的新版桌面浏览器并刷新。</div>'
 }
-const painter = new Worker(typeof offlineStage === 'undefined' ? './dist/renderer.js' : offlineStage)
+const painter = new Worker(
+  typeof offlineStage === 'undefined' ? './dist/renderer.js' : offlineStage,
+)
 painter.onerror = failed
 painter.onmessage = () => {
   busy = false
+  if (!surface.hasAttribute('data-ready')) surface.setAttribute('data-ready', '')
 }
 if (surface.transferControlToOffscreen) {
   const canvas = surface.transferControlToOffscreen()
@@ -27,9 +44,21 @@ if (surface.transferControlToOffscreen) {
 function draw(state, name, time, bow) {
   if (busy) return
   busy = true
-  painter.postMessage([state, name, time, bow, innerWidth, innerHeight, devicePixelRatio])
+  painter.postMessage([
+    state,
+    name,
+    time,
+    bow,
+    surface.clientWidth,
+    surface.clientHeight,
+    devicePixelRatio,
+  ])
 }
-let authoritative = 0,
+const pressed = new Set()
+let local = false,
+  style = 1,
+  binding = -1,
+  authoritative = 0,
   manual = false,
   mode = '',
   s = initial(),
@@ -74,6 +103,12 @@ function messageOff() {
   $('notice').innerHTML = ''
 }
 function screen(name, html, title = '', back = '‹ 返回') {
+  clearKeys()
+  document.body.className =
+    name === 'play'
+      ? (local ? 'concert pair' : role ? 'concert left' : 'concert right') + (adv ? ' seven' : '')
+      : ''
+  $('gear').hidden = !['home', 'setup', 'pause'].includes(name)
   mode = name
   ui.innerHTML = html
   $('number').textContent = title
@@ -102,6 +137,7 @@ function home() {
     ws = null
   }
   silence()
+  local = false
   online = false
   room = null
   paused = 0
@@ -112,12 +148,17 @@ function home() {
     'home',
     '<div class="logo"><h1>巴松生存指南</h1><div class="en">BASSOON BARRAGE</div></div><nav>' +
       btn('solo', '单人排练', 'hot') +
-      (document.documentElement.hasAttribute('data-static')
-        ? btn('duo', '双人合奏（静态版暂不可用）', '', true)
-        : btn('duo', '双人合奏')) +
+      btn('local', '同屏双人') +
+      (document.documentElement.hasAttribute('data-static') || typeof offlineStage !== 'undefined'
+        ? ''
+        : btn('duo', '在线房间', 'link room')) +
       btn('lesson', '♪　第一次来？后台试音', 'link') +
       '</nav>',
   )
+  on('local', () => {
+    local = true
+    setup(false)
+  })
   on('solo', () => setup(false))
   on('duo', () => setup(true))
   on('lesson', () => setup(false, true))
@@ -133,7 +174,9 @@ const levels = () =>
       btn('easy', '基础 · 连奏', manual ? '' : 'on') +
       btn('hard', '进阶 · 吐音', manual ? 'on' : '') +
       '</div><p>' +
-      (manual ? '◆ 乐句起音时再按一次对应音区键' : 'A S D 切换低、中、高音区　空格涮哨片') +
+      (manual
+        ? '◆ 乐句起音时再按一次对应音区键'
+        : bassKeys() + ' 切换音区　按住 ' + name(3) + ' 涮哨片') +
       '</p>'
     : '<div class="row">' +
       btn('easy', '基础 · 四区', adv ? '' : 'on') +
@@ -156,13 +199,43 @@ function setup(net, training = false) {
     'setup',
     panel(
       training ? 'SOUND CHECK' : net ? 'DUET' : 'REHEARSAL',
-      training ? '后台试音' : net ? '双人合奏' : '单人排练',
+      training ? '后台试音' : net ? '双人合奏' : local ? '同屏双人' : '单人排练',
       (training ? '' : pick()) +
-        choose() +
-        levels() +
-        '<p>' +
-        (role ? '选好音区就能连续吹奏，留意身后滑管' : '← 收管　→ 伸管　橙色远把位可碰到前排') +
-        '</p>' +
+        (local
+          ? '<div class="row">巴松' +
+            btn('be', '基础 · 连奏', manual ? '' : 'on') +
+            btn('bh', '进阶 · 吐音', manual ? 'on' : '') +
+            '</div><p>' +
+            bassKeys() +
+            ' 音区　按住 ' +
+            name(3) +
+            ' 或 ' +
+            name(4) +
+            ' 低头' +
+            (manual ? '<br>◆ 起音时再按一次音区键' : '') +
+            '</p>' +
+            '<div class="row">长号' +
+            btn('easy', '基础 · 四区', adv ? '' : 'on') +
+            btn('hard', '进阶 · 七把位', adv ? 'on' : '') +
+            '</div><p>' +
+            windKeys() +
+            ' 收伸滑管　' +
+            name(7) +
+            ' 排水</p>'
+          : choose() +
+            levels() +
+            (role && !net
+              ? '<div class="row">长号搭档' +
+                ['正经', '调皮', '恶霸']
+                  .map((v, i) => btn('bot' + i, v, style === i ? 'on' : ''))
+                  .join('') +
+                '</div>'
+              : '') +
+            '<p>' +
+            (role
+              ? '橙线预告远把位，亮红时滑管正在靠近'
+              : windKeys() + ' 换把　橙轨能碰到前排　' + name(7) + ' 排水') +
+            '</p>') +
         btn('start', net ? '创建房间' : training ? '开始试音' : '上台演奏', 'hot') +
         (net
           ? '<div class="row"><input placeholder="六位房间码" maxlength="6" inputmode="numeric" id="code">' +
@@ -182,13 +255,26 @@ function setup(net, training = false) {
     role = 1
     update()
   })
+  for (let i = 0; i < 3; i++)
+    on('bot' + i, () => {
+      style = i
+      update()
+    })
+  on('be', () => {
+    manual = false
+    update()
+  })
+  on('bh', () => {
+    manual = true
+    update()
+  })
   on('easy', () => {
-    if (role) manual = false
+    if (!local && role) manual = false
     else adv = false
     update()
   })
   on('hard', () => {
-    if (role) manual = true
+    if (!local && role) manual = true
     else adv = true
     update()
   })
@@ -327,14 +413,21 @@ function begin(at = clock() + 150) {
   paused = 0
   queue = []
   music = practice ? lesson : songs[index]
-  s = initial(adv, 4, manual && (online || !!role))
-  bots = online ? [] : [player(1 - role)]
+  s = initial(adv, 4, manual && (local || online || !!role))
+  bots = online || local ? [] : [player(1 - role, style)]
   silence()
   messageOff()
+  showPlay()
+}
+function showPlay() {
+  const score = (id, r) =>
+    '<canvas class="score ' + (r ? 'bass' : 'horn') + '" id="' + id + '"></canvas>'
   screen(
     'play',
-    '<div id="progress"></div><div class="hint" id="hint"></div><div id="count"></div><canvas id="roll"></canvas>',
-    music.title + '　·　' + (role ? '巴松' : '长号') + '　♩' + music.bpm,
+    '<div id="progress"></div><div id="band"><div class="hint" id="hint"></div><div id="count"></div><div id="warning"></div><div id="scoreline"></div></div>' +
+      score('roll', local ? 1 : role) +
+      (local ? score('second', 0) : ''),
+    music.title + '　·　' + (local ? '同屏双人' : role ? '巴松' : '长号') + '　♩' + music.bpm,
     online ? '退出演出' : 'Ⅱ 暂停',
   )
 }
@@ -342,6 +435,9 @@ function pause() {
   if (mode !== 'play' || online) return
   paused = clock()
   silence()
+  pausedMenu()
+}
+function pausedMenu() {
   screen(
     'pause',
     panel(
@@ -352,24 +448,27 @@ function pause() {
   )
   on('resume', () =>
     ready(() => {
-      const old = s
-      begin(start + clock() - paused)
-      s = old
+      start += clock() - paused
+      paused = 0
+      showPlay()
     }),
   )
   on('leave', home)
 }
-function action(k) {
+function action(k, r = role) {
   if (online) send({ key: k })
-  else input(s, role, k)
+  else input(s, r, k)
 }
 let remoteChoice = 0
 function arrow() {
   const current = online ? remoteChoice : s.keys[0]
   remoteChoice = clamp(current + hold, 0, adv ? 6 : 3)
-  action(remoteChoice)
+  action(remoteChoice, 0)
 }
 function back() {
+  if (mode === 'controls') {
+    return returnMenu()
+  }
   if (mode === 'play') {
     if (online) send({ quit: true })
     else pause()
@@ -378,6 +477,8 @@ function back() {
 }
 on('back', back)
 const vol = /** @type {HTMLInputElement} */ ($('vol'))
+const fx = /** @type {HTMLInputElement} */ ($('fx'))
+fx.oninput = () => fxVolume(+fx.value / 100)
 vol.oninput = () => {
   volume(+vol.value / 100)
   $('sound').textContent = +vol.value ? '♫' : '×'
@@ -391,29 +492,121 @@ on('full', () =>
     ? document.exitFullscreen()
     : document.documentElement.requestFullscreen(),
 )
+let returnMenu = home
+function controls() {
+  binding = -1
+  screen(
+    'controls',
+    panel(
+      'KEY CHECK',
+      '键位检测',
+      '<p>同时按键，确认每个键都会亮起。点击键帽可改键。</p>' +
+        actions.map((v, i) => '<label>' + v + btn('bind' + i, name(i)) + '</label>').join('') +
+        '<p id="probe">试试同时按 ' +
+        name(0) +
+        ' + ' +
+        name(3) +
+        ' + ' +
+        name(6) +
+        '</p>' +
+        btn('defaults', '恢复默认') +
+        ' ' +
+        btn('ok', '完成', 'hot'),
+      'bindings',
+    ),
+  )
+  actions.forEach((_, i) =>
+    on('bind' + i, () => {
+      binding = i
+      $('probe').textContent = '为「' + actions[i] + '」按新键，Esc 取消'
+    }),
+  )
+  on('defaults', () => {
+    reset()
+    controls()
+  })
+  on('ok', () => returnMenu())
+}
+on('gear', () => {
+  if (!['home', 'setup', 'pause'].includes(mode)) return
+  const net = online,
+    training = practice
+  returnMenu = mode === 'home' ? home : mode === 'pause' ? pausedMenu : () => setup(net, training)
+  controls()
+})
+function probe() {
+  actions.forEach((_, i) => $('bind' + i).classList.toggle('on', pressed.has(keys[i])))
+  $('probe').textContent = [...pressed].map(keyName).join(' + ') || '按键检测中'
+}
+function clearKeys() {
+  if (mode === 'play' && (local || role) && (pressed.has(keys[3]) || pressed.has(keys[4])))
+    action(duckUp, 1)
+  pressed.clear()
+  hold = 0
+}
 window.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.altKey || e.metaKey) return
   if (e.code === 'Escape' && !e.repeat) {
-    back()
+    e.preventDefault()
+    if (mode === 'controls' && binding >= 0) controls()
+    else back()
     return
   }
-  if (mode !== 'play') return
-  const k = ['KeyA', 'KeyS', 'KeyD', 'Space'].indexOf(e.code)
-  const d = e.code === 'ArrowRight' ? 1 : e.code === 'ArrowLeft' ? -1 : 0
-  if (d || k >= 0) e.preventDefault()
-  if (e.repeat) return
-  if (role && k >= 0) action(k)
-  if (!role && d) {
-    hold = d
-    repeat = clock() + 255
-    arrow()
+  if (mode === 'controls') {
+    if (e.code === 'Tab') return
+    e.preventDefault()
+    if (e.repeat) return
+    if (binding >= 0) {
+      const error = assign(binding, e.code)
+      if (error) $('probe').textContent = error
+      else controls()
+    } else {
+      pressed.add(e.code)
+      probe()
+    }
+    return
+  }
+  const k = keys.indexOf(e.code)
+  if (mode !== 'play' || k < 0) return
+  e.preventDefault()
+  if (e.repeat || pressed.has(e.code)) return
+  pressed.add(e.code)
+  if (k < 5 && (role || local)) action(k < 3 ? k : duckDown, 1)
+  if (k >= 5 && (!role || local)) {
+    if (k === 7) action(drainKey, 0)
+    else {
+      hold = k === 5 ? -1 : 1
+      repeat = clock() + 245
+      arrow()
+    }
   }
 })
 window.addEventListener('keyup', (e) => {
-  if (e.code === (hold === 1 ? 'ArrowRight' : 'ArrowLeft')) hold = 0
+  if (!pressed.delete(e.code)) return
+  if (mode === 'controls') {
+    probe()
+    return
+  }
+  if (mode !== 'play') return
+  e.preventDefault()
+  const i = keys.indexOf(e.code)
+  if ((i === 3 || i === 4) && (local || role) && !pressed.has(keys[3]) && !pressed.has(keys[4]))
+    action(duckUp, 1)
+  if (i === 5 || i === 6) {
+    hold = pressed.has(keys[5]) ? -1 : pressed.has(keys[6]) ? 1 : 0
+    repeat = clock() + 100
+  }
 })
 window.addEventListener('blur', () => {
-  hold = 0
+  clearKeys()
+  if (mode === 'controls') probe()
   pause()
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    clearKeys()
+    pause()
+  }
 })
 window.addEventListener('focus', () => {
   if (mode === 'play' && online) unlock().catch(() => message('请点击页面恢复声音'))
@@ -450,7 +643,14 @@ function update() {
     silence()
     applause((accuracy(s, 0) + accuracy(s, 1)) / 2)
     bowAt = t
-    screen('bow', '', music.title + '　·　谢幕', '离场')
+    screen(
+      'bow',
+      '',
+      music.title +
+        '　·　' +
+        { friends: '握手谢幕', snub: '拒绝握手', weary: '总算吹完了', formal: '谢幕' }[curtain(s)],
+      '离场',
+    )
   }
 }
 setInterval(update, 12)
@@ -529,46 +729,55 @@ function result() {
   on('end', home)
 }
 function hint() {
-  if (role && s.armed && s.speed > 0 && s.keys[0] >= (s.adv ? 5 : 3) && s.duck < 0)
-    return '滑管靠近！　空格 ↓'
-  if (role && s.manual && (s.waiting || s.beat < 0)) return '◆ 起音时按对应的 A / S / D 吐音'
+  if (s.dizzy) return '巴松手眼冒金星！'
+  if (local && s.beat < 1 && !s.manual) return '横线是现在 · 同一排任选一轨'
+  if ((local || role) && s.manual && (s.waiting || s.beat < 0))
+    return '◆ 按对应的 ' + bassKeys() + ' 吐音'
   if (practice)
     return role
       ? s.beat < 3
-        ? 'S 中音区　保持即可连吹，试试 A 听低八度'
+        ? name(1) + ' 中音区　保持连吹，试试 ' + name(0) + ' 听低八度'
         : s.beat < 6
-          ? '按 A 切到低音区'
+          ? '按 ' + name(0) + ' 切到低音区'
           : s.beat < 8
-            ? '按 D 切到高音区'
+            ? '按 ' + name(2) + ' 切到高音区'
             : s.beat < 10
-              ? '休止了！按空格低头，不损失音符'
-              : '抬头后保持 D 继续吹奏'
+              ? '休止了！按住 ' + name(3) + ' 低头，提前松开'
+              : '松开后保持 ' + name(2) + ' 继续吹奏'
       : s.beat < 2
-        ? 'F3 可用一把或六把，按 → 试试远端橙色轨'
+        ? 'F3 可用一把或六把，按 ' + name(6) + ' 试试远端橙色轨'
         : s.beat < 4
           ? 'E3 可用二把或七把，收管也需要时间'
           : s.beat < 8
-            ? '← 收管　让金点对准音条，观察实际把位'
+            ? name(5) + ' 收管　让金点对准音条，观察实际把位'
             : '试着从休止开始伸管，让 F3 落在六把'
+  if (local && s.beat < 5) return '橙线预告机会 · 红光提示滑管逼近'
   if (s.beat < 2)
-    return role ? 'A 低　S 中　D 高　·　保持即可连续吹奏' : '← 收管　→ 伸管　·　同列音条任选一条'
+    return role
+      ? bassKeys() + ' 低中高 · 保持即可连续吹奏'
+      : windKeys() + ' 收伸 · 同排音条任选一条'
   if (s.shock > 0.08) return '哎哟！'
   if (s.duck > 0) return '涮哨片…'
   if (s.crowd > 0.49) return '观众开始翻找菜篮子了…'
   if (s.anger > 0.47) return '指挥正在盯着你们'
   if (s.heat > 0.68) return '巴松手请求调座'
   if (s.beat < 7)
-    return role
-      ? '橙色三角提示可能的远把位，休止时低头最划算'
-      : '橙色远把位能碰到前排，小心来不及收管'
+    return role ? '橙线预告机会 · 红光提示滑管逼近' : '橙色远把位能碰到前排，小心来不及收管'
   return ''
 }
 function frame() {
   const now = clock()
-  if (mode === 'bow' && now - bowAt > 2480) result()
+  if (mode === 'bow' && now - bowAt > 3450) result()
   draw(s, mode, now * 0.001, mode === 'bow' ? (now - bowAt) * 0.001 : 0)
   if (mode === 'play') {
-    roll($('roll'), s, music, role)
+    roll($('roll'), s, music, local ? 1 : role)
+    if (local) roll($('second'), s, music, 0)
+    const danger = (local || role) && threat(s)
+    const counters = '<span>闪避 ' + s.avoid + '</span><b>✦</b><i>击中 ' + s.hit + '</i>'
+    if ($('scoreline').innerHTML !== counters) $('scoreline').innerHTML = counters
+    $('warning').classList.toggle('active', !!danger)
+    $('warning').textContent = danger ? '❯❯　' + (s.held ? '保持低头' : '按住 ' + name(3)) : ''
+
     $('progress').style.width = 100 * clamp(s.beat / music.beats) + '%'
     const str = hint()
     $('hint').textContent = str

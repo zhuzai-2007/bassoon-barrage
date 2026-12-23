@@ -3,7 +3,22 @@ export const hz = 120,
   dt = 1 / hz
 export const clamp = (v, min = 0, max = 1) => Math.max(min, Math.min(max, v))
 export const near = (arr, x) => arr.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a))
-export const depth = (s) => (s.duck < 0 ? 0 : Math.min(1, s.duck / 0.16, (0.63 - s.duck) / 0.2))
+export const depth = (s) => Math.max(0, s.duck)
+export const duckDown = 3,
+  duckUp = 4,
+  drainKey = 7
+export const drainPose = (s) => clamp(Math.min((0.68 - s.drain) / 0.18, s.drain / 0.2))
+export function threat(s) {
+  const gap = center - radius - reach(s.pos)
+  if (!s.armed || s.speed <= 0 || s.drain || gap <= 0 || s.beat < 0) return 0
+  // A retract command may already have braked the slide. Use physical motion only.
+  if (s.aim < 6 && gap > (0.189 * s.speed * s.speed) / 230) return 0
+  return clamp(1 - gap / (0.189 * Math.max(6, s.speed) * 0.65), 0.18, 1)
+}
+export function curtain(s) {
+  const good = accuracy(s, 0) + accuracy(s, 1) >= 1.64
+  return !good ? 'weary' : s.hit >= 3 ? 'snub' : s.hit < 2 ? 'friends' : 'formal'
+}
 export const reach = (p) => 1.21 + 0.189 * (p - 1)
 export const center = 2.55,
   radius = 0.45
@@ -24,7 +39,20 @@ export function initial(adv = false, lead = 4, manual = false) {
     stroke: false,
     clean: true,
     duck: -1,
-    dodged: false,
+    held: false,
+    drain: 0,
+    drains: 0,
+    aim: 1,
+    launch: 1,
+    recent: [],
+    dizzy: 0,
+    stuns: 0,
+    proud: 0,
+    smug: 0,
+    glare: 0,
+    scold: 0,
+
+    dodged: 0,
     dry: true,
     shock: 0,
     heat: 0,
@@ -38,6 +66,7 @@ export function initial(adv = false, lead = 4, manual = false) {
     loss: 0,
     egg: 0,
     flight: 0,
+    miss: false,
     notes: [-1, -1],
     pitch: [0, 0],
     partial: 53,
@@ -49,16 +78,20 @@ export function initial(adv = false, lead = 4, manual = false) {
 }
 export function input(s, r, k) {
   if (s.done || !Number.isInteger(k)) return
-  if (r && k === 3) {
-    if (s.duck < 0 && s.shock <= 0) {
-      s.duck = 0
-      s.dry = true
-      s.dodged = false
-    }
-  } else {
-    s.keys[r] = clamp(k, 0, r ? 2 : s.adv ? 6 : 3)
-    if (r) s.tongueAt = s.tick
+  if (r && (k === duckDown || k === duckUp)) {
+    s.held = k === duckDown
+    return
   }
+  if (!r && k === drainKey) {
+    if (!s.drain) {
+      s.drain = 0.68
+      s.armed = false
+      s.pending = s.stroke = false
+    }
+    return
+  }
+  s.keys[r] = clamp(k, 0, r ? 2 : s.adv ? 6 : 3)
+  if (r) s.tongueAt = s.tick
 }
 export function target(s, m) {
   if (s.adv) return s.keys[0] + 1
@@ -72,7 +105,10 @@ export function target(s, m) {
 function advanceSlide(s, p) {
   const delta = p - s.pos
   s.speed += clamp(delta * 100, -115 * dt, 115 * dt) // capped below by braking distance
-  const limit = Math.min(16, Math.sqrt(230 * Math.abs(delta)))
+  // Keep the musical mid-range agile. The right arm slows near full extension.
+  const cap =
+    s.armed && p >= 6 && s.pos >= 4 ? (s.launch > 4.5 ? 2.55 : s.launch < 3 ? 7.3 : 5.6) : 16
+  const limit = Math.min(cap, Math.sqrt(230 * Math.abs(delta)))
   s.speed = clamp(s.speed, -limit, limit)
   if (Math.abs(delta) <= Math.abs(s.speed * dt) && delta * s.speed >= 0) {
     s.pos = p
@@ -80,9 +116,12 @@ function advanceSlide(s, p) {
   } else s.pos = clamp(s.pos + s.speed * dt, 1, 7)
 }
 function finishDuck(s) {
-  if (s.duck >= 0 && s.dodged && s.dry) s.perfect++
+  if (s.duck >= 0 && s.dodged && s.dry) {
+    s.perfect += s.dodged
+    s.smug = 1.25
+  }
   s.duck = -1
-  s.dodged = false
+  s.dodged = 0
 }
 export function step(s, music) {
   if (s.done) return
@@ -99,15 +138,36 @@ export function step(s, music) {
   })
   const m = notes[0]?.m || 0,
     b = notes[1]?.m || 0,
-    p = target(s, m)
+    p = s.drain ? 1 : target(s, m)
+  if (p >= 6 && s.aim < 6) s.launch = s.pos
+  s.aim = p
   if (m) s.partial = near(harmonics, m + p - 1)
-  if (s.duck >= 0 && (s.duck += dt) >= 0.63) finishDuck(s)
+  // Bring the water key into reach before opening it.
+  if (s.drain && s.pos === 1) {
+    if (s.drain === 0.68) s.drains++
+    s.drain = Math.max(0, s.drain - dt)
+  }
+  for (const k of ['proud', 'smug', 'glare', 'scold', 'dizzy']) s[k] = Math.max(0, s[k] - dt)
+  if (s.held && s.shock < 0.28) {
+    if (s.duck < 0) {
+      s.duck = 0
+      s.dry = true
+    }
+    s.duck = clamp(s.duck + dt / 0.125)
+  } else if (s.duck >= 0) {
+    s.duck -= dt / 0.16
+    if (s.duck <= 1e-8) {
+      s.duck = 0
+      finishDuck(s)
+    }
+  }
   s.shock = Math.max(0, s.shock - dt)
   s.heat = Math.max(0, s.heat - 0.048 * dt)
-  if (s.pos <= 4.1 && s.shock <= 0) {
+  if (!s.drain && s.pos <= 4.1 && s.shock <= 0) {
     s.armed = true
   }
   if (!s.stroke && s.armed && p > s.pos) {
+    s.launch = s.pos
     s.stroke = true
     s.clean = true
   }
@@ -120,15 +180,25 @@ export function step(s, music) {
     s.armed = false
     if (dx * dx + dy * dy > radius * radius && depth(s) > 0.4) {
       s.avoid++
-      s.dodged = true
+      s.dodged++
     } else {
       s.hit++
+      s.pending = true
+      s.proud = 1.15
+      s.glare = 0.5
+      s.recent = s.recent.filter((t) => s.tick - t < hz * 4.2)
+      s.recent.push(s.tick)
+      if (s.recent.length >= 3 && !s.dizzy) {
+        s.stuns++
+        s.dizzy = 2.15
+        s.recent = []
+      }
       s.shock = 0.47
       s.heat = clamp(s.heat + 0.42)
       s.peak = Math.max(s.peak, s.heat)
     }
   }
-  const t = m ? s.partial - s.pos + 1 : 0
+  const t = m && !s.drain ? s.partial - s.pos + 1 : 0
   const bass = b ? (b % 12) + 36 + 12 * s.keys[1] : 0
   // Phrase accents can be prepared 230 ms early. Missing one mutes that note
   // until the performer articulates again, never the rest of the phrase.
@@ -155,12 +225,14 @@ export function step(s, music) {
       errors++
       if (!s.pitch[r]) s.cut[r] += dt
       else s.bad[r] += dt
-      if (!r) s.clean = false
+      if (!r) {
+        s.clean = false
+        if (s.anger > 0.27 && !s.scold) s.scold = 2.65
+      }
       if (r && s.duck >= 0) s.dry = false
       if (r && s.shock) s.loss += dt
     }
   }
-  if (contact && !s.dodged) s.pending = true
   if (s.speed <= 0) {
     if (s.pending && s.clean && s.speed === 0) s.safe++
     s.pending = false
@@ -168,9 +240,11 @@ export function step(s, music) {
   }
   s.anger += (errors / 2 - s.anger) * dt * 1.65
   s.crowd += (s.anger - s.crowd) * dt * 0.68
+  if (s.flight > 1.07 && s.flight - dt <= 1.07) s.miss = depth(s) > 0.55
   s.flight = Math.max(0, s.flight - dt)
   if (s.crowd > 0.49 && !s.flight) {
     s.egg++
+    s.miss = false
     s.flight = 1.8
   }
 }
@@ -181,6 +255,7 @@ export function player(r, style = 1, random = Math.random) {
   let planned = -1,
     action = 0,
     key = 0,
+    release = 0,
     react = 0,
     seen = false
   return (s, music) => {
@@ -199,10 +274,16 @@ export function player(r, style = 1, random = Math.random) {
         const opts = positions(aim?.m)
         const next = positions(part[i + 1]?.m)
         const long = opts.at(-1)
+        const farTime = Math.abs(s.pos - long) / 16 + (s.armed ? 0.19 : 0)
+        const backTime = next.length ? Math.abs(long - near(next, long)) / 16 : 0
+        const available = ((n.end - n.at) * 60) / music.bpm
+        const bias =
+          [0.04, 0.56, 0.93][style] +
+          (!n.m ? 0.19 : 0) +
+          (s.armed ? 0.07 : style === 2 && next.some((p) => p >= 6) ? -0.82 : -0.1)
+        const risk = Math.max(0, farTime + backTime - available * 0.68)
         const prank =
-          style &&
-          long >= 6 &&
-          (opts.length === 1 || !n.m || random() < (next[0] <= 2 ? 0.28 : 0.58))
+          long >= 6 && random() < clamp(bias - risk * (style === 2 ? 0.2 : 0.72), 0.035, 0.97)
         const pos = prank ? long : opts[0] || 1
         key = lane(pos, s.adv)
         if (n.m && part[i - 1]?.m) action -= Math.min(0.16, Math.abs(s.pos - pos) * 0.032)
@@ -213,17 +294,22 @@ export function player(r, style = 1, random = Math.random) {
       action = Infinity
     }
     if (!r) return
+    if (release && now >= release) {
+      input(s, 1, duckUp)
+      release = 0
+    }
     if (s.pos <= 4.1 && s.speed <= 0) {
       seen = false
       react = 0
     }
-    if (!seen && s.speed > 0 && s.keys[0] >= (s.adv ? 5 : 3)) {
+    if (!seen && threat(s) > 0) {
       seen = true
       const rest = !part[i]?.m
-      react = rest || random() < 0.56 ? now + 0.055 + random() * 0.09 : 0
+      react = rest || random() < 0.56 ? now + 0.11 + random() * 0.18 : 0
     }
     if (react && now >= react && s.armed) {
-      input(s, 1, 3)
+      input(s, 1, duckDown)
+      release = now + clamp((5.8 - s.pos) / 6 + 0.14, 0.21, 0.52)
       react = 0
     }
   }

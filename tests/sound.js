@@ -11,7 +11,7 @@ try {
   const bundle = await build({
     stdin: {
       contents: `
-import {unlock,perform,silence} from './public/audio.js'
+import {unlock,perform,silence,volume} from './public/audio.js'
 import {initial,input,step,hz} from './public/game.js'
 import {songs,song,tracks} from './public/score.js'
 window.test=async()=>{
@@ -38,6 +38,7 @@ window.test=async()=>{
  const scale=song('range',60,'-/5 F3/5','G3/5 -/5')
  let s=initial(false,0)
  for(const key of [1,0,2,3,1]){
+ if(s.held)input(s,1,4)
  input(s,1,key)
  for(let i=0;i<(key===1?90:5);i++)step(s,scale)
  perform(s,scale);await measure(key===3?535:430)
@@ -48,6 +49,7 @@ window.test=async()=>{
  perform(s,scale);await measure()
  }
  silence();await sleep(500)
+ volume(0);s=initial(false,0); input(s,0,7);step(s,scale);perform(s,scale);await measure(250);silence();volume(.68)
  record.start()
  s=initial(false,1)
  const score=songs[0],start=ctx.currentTime
@@ -81,6 +83,7 @@ window.test=async()=>{
   await p.addScriptTag({ content: bundle.outputFiles[0].text })
   const readings = await p.evaluate(() => window.test())
   console.log('dominant Hz and dB', readings)
+  assert.ok(readings[8][1] > -75, 'drain audible with music fader down')
   const bytes = await p.evaluate(async () =>
     Array.from(new Uint8Array(await window.blob.arrayBuffer())),
   )
