@@ -49,6 +49,14 @@ try {
     input(s, 0, 0)
     advance(71)
   }
+  input(s, 1, 3)
+  input(s, 0, 6)
+  advance(130)
+  input(s, 1, 4)
+  advance(22)
+  await frame(s, 'brush')
+  advance(110)
+  await frame(s, 'aside')
   for (const mode of ['normal', 'ignore']) {
     const { state } = run(mode, undefined, false, 8, true)
     await frame(state, curtain(state), 2.58)

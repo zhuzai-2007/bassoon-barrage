@@ -504,3 +504,146 @@ nav .room {
   color: var(--gold);
   letter-spacing: 0.18em;
 }
+.extras {
+  position: absolute;
+  bottom: calc(100% + 0.65rem);
+  display: flex;
+  gap: 1.6rem;
+}
+.extras .link {
+  position: static;
+  min-width: 0;
+  color: var(--paper);
+}
+.programme {
+  margin: 1rem 0;
+  border-block: 1px solid #db9a63;
+  padding: 0.4rem 0;
+}
+.programme button {
+  width: 100%;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 2em 1fr 1fr 1.25fr;
+  text-align: left;
+  padding: 0.55em 0.45em;
+  border-radius: 0.6em;
+  border: 1px solid transparent;
+  background: none;
+  box-shadow: none;
+  font-size: 1rem;
+  color: var(--paper);
+}
+.programme button:hover {
+  background: #ffeac51c;
+}
+.programme button[aria-pressed='true'] {
+  color: #481829;
+  background: linear-gradient(90deg, #ffbf5e, #ffe7a8);
+}
+.programme i {
+  font: italic bold 0.95em Georgia;
+  text-align: center;
+}
+.programme b {
+  text-align: right;
+  font-size: 0.85em;
+}
+.programme small {
+  font-weight: normal;
+}
+.archive {
+  width: min(48rem, 93vw);
+  padding: 1.1rem 1.6rem;
+}
+.archive .collection {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+  overflow: auto;
+  max-height: 50vh;
+  scrollbar-color: #d6a366 #301020;
+  padding-right: 0.4rem;
+}
+.collection article {
+  text-align: left;
+  background: #240e2166;
+  border: 1px solid #f8c47b44;
+  border-radius: 0.65em;
+  padding: 0.8em 1em;
+}
+.collection article.won,
+.collection .record {
+  background: linear-gradient(120deg, #ffedbb, #f6ce88);
+  color: #5c1b26;
+}
+.collection b {
+  float: right;
+  font-size: 0.8em;
+}
+.collection small,
+.collection em,
+.awards small {
+  display: block;
+  margin-top: 0.32em;
+}
+.collection em {
+  font-size: 0.78em;
+  font-style: normal;
+  line-height: 1.5;
+}
+.collection .record,
+.collection > p {
+  grid-column: 1/-1;
+}
+.awards {
+  margin-top: 1rem;
+  padding-top: 0.7rem;
+  border-top: 1px dashed #a55c45;
+  font-size: 0.85rem;
+}
+.awards div {
+  margin-top: 0.5em;
+  line-height: 1.7;
+}
+.result button {
+  padding: 0.6em 1em;
+}
+.result .row,
+.result p {
+  margin: 0.55em 0;
+}
+@media (max-height: 740px) {
+  .panel:has(.programme),
+  .result,
+  .archive {
+    padding: 1rem 1.5rem;
+  }
+  .panel:has(.programme) .row,
+  .panel:has(.programme) p,
+  .programme,
+  .archive p {
+    margin: 0.52em auto;
+  }
+  .programme button {
+    padding: 0.4em;
+  }
+  .panel h2 {
+    font-size: 2.2rem;
+  }
+}
+.awards span {
+  display: inline-block;
+  margin: 0 0.25em;
+}
+.storage {
+  margin-top: 0.6rem;
+  display: flex;
+  justify-content: space-evenly;
+}
+.storage button {
+  font-size: 0.9rem;
+}
+.archive:has(.storage) .collection {
+  max-height: 41vh;
+}

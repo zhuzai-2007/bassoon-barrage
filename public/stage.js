@@ -639,13 +639,16 @@ export function stage(canvas) {
       o.rotation.z = -time * 4
       o.scale.setScalar(dizzy)
     })
+    const recoil = sin((pi * s.bump) / 0.42) * (1 - standUp)
+    const shift = (s.aside + 0.064 * recoil) * (1 - standUp)
+    b.upper.position.z = -0.7 * shift
     const ty = 1.288 + sin(phase) * 0.012,
       by = 1.086 + sin(phase + 0.25) * 0.021 - 0.68 * duck + 0.12 * kick
     const lean = sin(phase * 0.5) * 0.022
     for (const [i, m] of [t, b, c].entries()) {
       const master = i === 2
       const mood = master ? anger : i ? s.heat : slide * 0.31
-      const x = i === 1 ? 0.55 * duck + 0.18 * kick : master ? 0.064 * sin(phase) : 0
+      const x = i === 1 ? 0.55 * duck + 0.18 * kick + shift : master ? 0.064 * sin(phase) : 0
       const y = master ? 1.128 + 0.064 * cos(phase) * (1 + anger) : i ? by : ty
       m.upper.position.y = 0.78 + (master ? 0.41 : 0.53 * standUp)
       m.upper.rotation.z = master
@@ -656,7 +659,7 @@ export function stage(canvas) {
         : i
           ? 0.74 - 0.56 * duck + (snub ? 0.94 : -1.33) * offered
           : 0.74
-      m.body.rotation.z = lean - (i === 1 ? duck * 1.05 : master ? 0 : slide * 0.164)
+      m.body.rotation.z = lean - (i === 1 ? duck * 1.05 + shift * 0.86 : master ? 0 : slide * 0.164)
       m.head.position.set(x, y, i === 1 ? 0.24 * duck : 0)
       m.head.rotation.set(
         i === 1 ? duck * 0.6 - kick * 0.32 : lean,
@@ -676,6 +679,10 @@ export function stage(canvas) {
           (time + i * 0.71) % 3.28 < 0.108 ? 0.07 : i === 1 && shock > 0.45 ? 1.34 : 1 - mood * 0.19
         pupil.position.x = master ? -0.042 : i === 1 ? -0.057 * mood : 0.038
         if (proud) g.scale.y *= 0.55
+        if (i === 1 && shift > 0) {
+          g.scale.y *= 1 - 0.78 * recoil
+          pupil.position.x = -0.064
+        }
         if (master && scolding) g.scale.y += 0.45 * scolding
         if (i === 1 && dizzy) pupil.position.x = 0.044 * cos(time * 15 + j * pi)
         pupil.position.y = i === 1 ? 0.043 * dizzy * sin(time * 15 + j * pi) : 0
@@ -712,7 +719,7 @@ export function stage(canvas) {
     })
     // The crook stays at the lips in play. Tilt the bell to the player's left,
     // with the boot outside the right knee. Dip the reed towards its own tripod.
-    const reedX = 0.382 + 0.728 * duck,
+    const reedX = 0.382 + 0.728 * duck + shift,
       reedY = by - 0.218 + 0.1 * duck - 0.24 * standUp
     bass.rotation.set(-0.5 * (1 - duck), 1.46 * duck, -0.31 + 1.2 * duck)
     bass.position
@@ -725,7 +732,7 @@ export function stage(canvas) {
       grip.y += 0.011 * sin(phase * 2 + j)
       if (j && friends) grip.lerp(new V(-1.13, 0.51, 0.43), offered)
       if (j && snub) grip.lerp(new V(0.18, 0.55, 0.3), offered)
-      b.limbs[1 - j](grip.toArray(), standUp, duck)
+      b.limbs[1 - j](grip.toArray(), standUp, duck + shift * 0.85)
     }
     const amp = 0.187 + 0.189 * anger
     stick.position.set(-0.62 + 0.109 * sin(phase), 0.85 - amp * cos(phase), 0.29)

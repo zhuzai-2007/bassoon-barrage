@@ -32,16 +32,15 @@ const allowed = (k) =>
   /^(Key[A-Z]|Digit[0-9]|Arrow(Left|Right|Up|Down)|Space|Shift(Left|Right)|Comma|Period|Slash|Semicolon|BracketLeft|BracketRight|Minus|Equal|Numpad[0-9])$/.test(
     k,
   )
+export const validKeys = (saved) =>
+  Array.isArray(saved) &&
+  saved.length === keys.length &&
+  saved.every((k) => typeof k === 'string' && allowed(k)) &&
+  new Set(saved).size === keys.length
 export let keys = [...defaults]
 try {
   const saved = JSON.parse(localStorage.getItem('bb.keys'))
-  if (
-    Array.isArray(saved) &&
-    saved.length === keys.length &&
-    saved.every(allowed) &&
-    new Set(saved).size === keys.length
-  )
-    keys = saved
+  if (validKeys(saved)) keys = saved
 } catch {}
 export function assign(i, k) {
   if (!allowed(k)) return '请选择字母、数字、方向键、Shift、空格或标点'
@@ -55,6 +54,11 @@ function save() {
   try {
     localStorage.setItem('bb.keys', JSON.stringify(keys))
   } catch {}
+}
+export function restoreKeys(saved) {
+  if (!validKeys(saved)) return
+  keys = [...saved]
+  save()
 }
 export function reset() {
   keys = [...defaults]

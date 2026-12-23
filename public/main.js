@@ -1,4 +1,19 @@
 import {
+  empty,
+  validBook,
+  replaceBook,
+  book,
+  settings,
+  medals,
+  mark,
+  rank as grade,
+  pct as percent,
+  cast,
+  category,
+  finish,
+  persistent,
+} from './records.js'
+import {
   initial,
   step,
   input,
@@ -12,7 +27,18 @@ import {
   drainKey,
   curtain,
 } from './game.js'
-import { keys, name, keyName, actions, assign, reset, bassKeys, windKeys } from './controls.js'
+import {
+  validKeys,
+  restoreKeys,
+  keys,
+  name,
+  keyName,
+  actions,
+  assign,
+  reset,
+  bassKeys,
+  windKeys,
+} from './controls.js'
 import { songs, lesson } from './score.js'
 import { unlock, perform, silence, volume, fxVolume, applause } from './audio.js'
 
@@ -81,6 +107,15 @@ let local = false,
   repeat = 0,
   flash,
   loading = false
+const preferences = book.settings
+if ([0, 1, 2].includes(preferences.style)) style = preferences.style
+if ([0, 1].includes(preferences.role)) role = preferences.role
+manual = preferences.manual === true
+adv = preferences.adv === true
+index = Math.max(
+  0,
+  songs.findIndex((m) => m.id === preferences.song),
+)
 const btn = (id, title, kind = '', disabled = false) =>
   '<button id="' +
   id +
@@ -152,9 +187,13 @@ function home() {
       (document.documentElement.hasAttribute('data-static') || typeof offlineStage !== 'undefined'
         ? ''
         : btn('duo', '在线房间', 'link room')) +
-      btn('lesson', '♪　第一次来？后台试音', 'link') +
+      '<div class="extras">' +
+      btn('lesson', '♪ 后台试音', 'link') +
+      btn('honours', '✦ 乐团荣誉墙', 'link') +
+      '</div>' +
       '</nav>',
   )
+  on('honours', () => archive())
   on('local', () => {
     local = true
     setup(false)
@@ -192,15 +231,209 @@ const pick = () =>
   '</strong>' +
   btn('next', '›', 'link') +
   '</div>'
+let review = null
+const keyFor = (m) => category(m, local, role, adv, manual, style)
+const programme = () =>
+  '<div class="programme">' +
+  songs
+    .map((m, i) => {
+      const best = book.records[keyFor(m)]
+      return (
+        '<button id="song' +
+        i +
+        '" aria-pressed="' +
+        (i === index) +
+        '"><i>' +
+        (i === index ? '♫' : String(i + 1).padStart(2, '0')) +
+        '</i><strong>' +
+        m.title +
+        '</strong><small>' +
+        m.difficulty +
+        ' · ♩' +
+        m.bpm +
+        '</small><b>' +
+        (best ? mark(best.avg) : '未演出') +
+        '</b></button>'
+      )
+    })
+    .join('') +
+  '</div>'
+const escapeText = (t) =>
+  String(t).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+function archive(history = false) {
+  const { unlocked, totals, records } = book
+  const entries = Object.entries(records).reverse()
+  const label = (key) =>
+    escapeText(
+      String(key).replace(
+        /^([^/]+)\//,
+        (_, id) => (songs.find((m) => m.id === id)?.title || id) + ' · ',
+      ),
+    )
+  const wall = medals
+    .map((a) => {
+      const got = unlocked[a.id],
+        hidden = a.secret && !got
+      return (
+        '<article class="' +
+        (got ? 'won' : 'locked') +
+        '"><b>' +
+        (got ? '✦ ' : '◇ ') +
+        cast[a.seat] +
+        '</b><strong>' +
+        (hidden ? '隐藏彩蛋' : a.title) +
+        '</strong><small>' +
+        (hidden ? '留意身后的滑管…' : a.rule) +
+        '</small>' +
+        (got ? '<em>' + label(got) + '</em>' : '') +
+        '</article>'
+      )
+    })
+    .join('')
+  const past = entries
+    .map(
+      ([key, r]) =>
+        '<article class="record"><b>' +
+        Number(r.plays) +
+        ' 场</b><strong>' +
+        label(key) +
+        '</strong><small>合奏 ' +
+        mark(r.avg) +
+        (r.b != null ? '　巴松 ' + mark(r.b) : '') +
+        (r.t != null ? '　长号 ' + mark(r.t) : '') +
+        '</small><em>击中 ' +
+        Number(r.hit) +
+        '（无损 ' +
+        Number(r.safe) +
+        '） · 闪避 ' +
+        Number(r.avoid) +
+        '（无损 ' +
+        Number(r.perfect) +
+        '） · 红温 ' +
+        Math.round(100 * r.peak) +
+        '%<br>排水 ' +
+        Number(r.onstageDrains) +
+        ' · 鸡蛋 ' +
+        Number(r.egg) +
+        ' · 眩晕 ' +
+        Number(r.stuns) +
+        ' · 擦碰 ' +
+        Number(r.bumps) +
+        ' · 极限闪避 ' +
+        Number(r.closeCalls) +
+        ' · 指挥怒气 ' +
+        Math.round(r.peakAnger * 100) +
+        '%' +
+        '</em></article>',
+    )
+    .join('')
+  screen(
+    'archive',
+    panel(
+      'ORCHESTRA CLUB',
+      '乐团荣誉墙',
+      '<p>已获 ' +
+        medals.filter((a) => unlocked[a.id]).length +
+        ' / ' +
+        medals.length +
+        '　·　演出 ' +
+        Number(totals.shows) +
+        ' 场　·　收到 ' +
+        Number(totals.eggs) +
+        ' 枚鸡蛋</p>' +
+        btn('medals', '荣誉徽章', history ? '' : 'on') +
+        ' ' +
+        btn('history', '演出纪录', history ? 'on' : '') +
+        '<p>' +
+        (persistent ? '仅保存在当前浏览器' : '存储不可用，离开页面后记录会丢失') +
+        (history ? ' · 各项分别取最高值，事故按整场统计' : ' · 正式演出结束时颁发') +
+        '</p>' +
+        '<div class="collection">' +
+        (history ? past || '<p>首场演出还在等你上台。</p>' : wall) +
+        '</div>' +
+        (history
+          ? '<div class="storage">' +
+            btn('backup', '导出存档', 'link') +
+            btn('restore', '导入存档', 'link') +
+            btn('erase', '清空纪录', 'link') +
+            '<input type="file" hidden id="json" accept=".json"></div>'
+          : ''),
+      'archive',
+    ),
+  )
+  on('medals', () => archive())
+  on('history', () => archive(true))
+  if (!history) return
+  on('backup', () => {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(
+      new Blob([JSON.stringify({ book, keys })], { type: 'application/json' }),
+    )
+    a.download = 'Bassoon-Barrage-save.json'
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500)
+  })
+  const file = /** @type {HTMLInputElement} */ ($('json'))
+  on('restore', () => file.click())
+  file.onchange = async () => {
+    const selected = file.files[0]
+    if (!selected) return
+    file.value = ''
+    try {
+      if (selected.size > 1000000) throw Error()
+      const data = JSON.parse(await selected.text())
+      if (!validBook(data.book) || !validKeys(data.keys)) throw Error()
+      if (!confirm('用备份中的 ' + data.book.totals.shows + ' 场演出替换当前存档、设置和按键？'))
+        return
+      replaceBook(data.book)
+      restoreKeys(data.keys)
+      location.reload()
+    } catch {
+      message('导入失败，请检查存档格式或浏览器存储权限')
+    }
+  }
+  on('erase', () => {
+    if (!confirm('清空所有演出纪录和荣誉？设置与键位会保留。此操作无法撤销。')) return
+    try {
+      replaceBook({ ...empty(), settings: book.settings })
+      archive(true)
+    } catch {
+      message('存储不可用，未清空')
+    }
+  })
+}
+function highlights() {
+  if (!review) return ''
+  const { best, newBest, fresh } = review
+  return (
+    '<div class="awards"><strong>' +
+    (newBest ? '✦ 合奏新纪录' : '合奏最佳') +
+    '　' +
+    mark(best.avg) +
+    '</strong><small>' +
+    (best.b != null ? '巴松最佳 ' + percent(best.b) + '　' : '') +
+    (best.t != null ? '长号最佳 ' + percent(best.t) : '') +
+    '</small>' +
+    (fresh.length
+      ? '<div>新获荣誉　' +
+        fresh.map((a) => '<span>✦ ' + cast[a.seat] + ' · ' + a.title + '</span>').join(' ') +
+        '</div>'
+      : '') +
+    (persistent ? '' : '<small>本地存储不可用，仅本次有效</small>') +
+    '</div>'
+  )
+}
 function setup(net, training = false) {
+  if (!net && !training) settings({ style, role, manual, adv, song: songs[index].id })
+
   online = net
   practice = training
   screen(
     'setup',
     panel(
-      training ? 'SOUND CHECK' : net ? 'DUET' : 'REHEARSAL',
+      training ? 'SOUND CHECK' : net ? 'DUET' : '演出节目单 · 合奏最佳',
       training ? '后台试音' : net ? '双人合奏' : local ? '同屏双人' : '单人排练',
-      (training ? '' : pick()) +
+      (training ? '' : net ? pick() : programme()) +
         (local
           ? '<div class="row">巴松' +
             btn('be', '基础 · 连奏', manual ? '' : 'on') +
@@ -247,6 +480,12 @@ function setup(net, training = false) {
   function update() {
     setup(net, training)
   }
+  songs.forEach((_, i) =>
+    on('song' + i, () => {
+      index = i
+      update()
+    }),
+  )
   on('t', () => {
     role = 0
     update()
@@ -413,7 +652,8 @@ function begin(at = clock() + 150) {
   paused = 0
   queue = []
   music = practice ? lesson : songs[index]
-  s = initial(adv, 4, manual && (local || online || !!role))
+  review = null
+  s = initial(adv && (online || local || !role), 4, manual && (local || online || !!role))
   bots = online || local ? [] : [player(1 - role, style)]
   silence()
   messageOff()
@@ -478,10 +718,20 @@ function back() {
 on('back', back)
 const vol = /** @type {HTMLInputElement} */ ($('vol'))
 const fx = /** @type {HTMLInputElement} */ ($('fx'))
-fx.oninput = () => fxVolume(+fx.value / 100)
+fx.oninput = () => {
+  fxVolume(+fx.value / 100)
+  settings({ fx: +fx.value })
+}
 vol.oninput = () => {
   volume(+vol.value / 100)
+  settings({ vol: +vol.value })
   $('sound').textContent = +vol.value ? '♫' : '×'
+}
+for (const fader of [vol, fx]) {
+  if (Number.isFinite(preferences[fader.id])) {
+    fader.value = preferences[fader.id]
+    fader.dispatchEvent(new Event('input'))
+  }
 }
 on('sound', () => {
   vol.value = +vol.value ? '0' : '68'
@@ -550,6 +800,19 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault()
     if (mode === 'controls' && binding >= 0) controls()
     else back()
+    return
+  }
+  if (
+    mode === 'setup' &&
+    !online &&
+    !practice &&
+    ['ArrowUp', 'ArrowDown'].includes(e.code) &&
+    !(e.target instanceof HTMLInputElement)
+  ) {
+    e.preventDefault()
+    const next = (index + (e.code === 'ArrowDown' ? 1 : -1) + songs.length) % songs.length
+    $('song' + next).click()
+    $('song' + next).focus()
     return
   }
   if (mode === 'controls') {
@@ -640,6 +903,7 @@ function update() {
     }
   perform(s, music)
   if (s.done) {
+    if (!practice && !online) review = finish(keyFor(music), s, music, local, role)
     silence()
     applause((accuracy(s, 0) + accuracy(s, 1)) / 2)
     bowAt = t
@@ -657,7 +921,7 @@ setInterval(update, 12)
 function result() {
   const pct = (r) => (accuracy(s, r) * 100).toFixed(1) + '%'
   const avg = (accuracy(s, 0) + accuracy(s, 1)) / 2
-  const rank = avg > 0.94 ? 'S' : avg > 0.84 ? 'A' : avg > 0.72 ? 'B' : avg > 0.56 ? 'C' : 'D'
+  const rank = grade(avg)
   const relation =
     s.hit >= 4
       ? '濒临决裂'
@@ -707,12 +971,20 @@ function result() {
         s.loss.toFixed(1) +
         ' 秒　·　最高红温 ' +
         Math.round(s.peak * 100) +
-        '%</p><p>' +
+        '%</p><small>排水 ' +
+        s.onstageDrains +
+        '　鸡蛋 ' +
+        s.egg +
+        '　抬头擦碰 ' +
+        s.bumps +
+        '</small><p>' +
         remark +
         '</p>' +
         btn('again', online ? '返回房间' : practice ? '正式排练' : '再来一遍', 'hot') +
         ' ' +
-        btn('end', '离场'),
+        (!online && !practice ? btn('change', '换曲') + ' ' : '') +
+        btn('end', '离场') +
+        highlights(),
       'result',
     ),
   )
@@ -726,9 +998,11 @@ function result() {
     } else if (practice) setup(false)
     else ready(() => begin())
   })
+  on('change', () => setup(false))
   on('end', home)
 }
 function hint() {
+  if (s.bump) return '哎，管子还在！'
   if (s.dizzy) return '巴松手眼冒金星！'
   if (local && s.beat < 1 && !s.manual) return '横线是现在 · 同一排任选一轨'
   if ((local || role) && s.manual && (s.waiting || s.beat < 0))

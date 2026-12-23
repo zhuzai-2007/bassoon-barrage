@@ -45,6 +45,17 @@ export function initial(adv = false, lead = 4, manual = false) {
     aim: 1,
     launch: 1,
     recent: [],
+    aside: 0,
+    touching: false,
+    bump: 0,
+    bumps: 0,
+    brushed: false,
+    duckTime: 0,
+    dodgeActions: 0,
+    peakAnger: 0,
+    onstageDrains: 0,
+    closeCalls: 0,
+    duckStart: -Infinity,
     dizzy: 0,
     stuns: 0,
     proud: 0,
@@ -144,12 +155,18 @@ export function step(s, music) {
   if (m) s.partial = near(harmonics, m + p - 1)
   // Bring the water key into reach before opening it.
   if (s.drain && s.pos === 1) {
-    if (s.drain === 0.68) s.drains++
+    if (s.drain === 0.68) {
+      s.drains++
+      if (s.beat >= 0) s.onstageDrains++
+    }
     s.drain = Math.max(0, s.drain - dt)
   }
-  for (const k of ['proud', 'smug', 'glare', 'scold', 'dizzy']) s[k] = Math.max(0, s[k] - dt)
+  for (const k of ['bump', 'proud', 'smug', 'glare', 'scold', 'dizzy'])
+    s[k] = Math.max(0, s[k] - dt)
+  const oldDepth = depth(s)
   if (s.held && s.shock < 0.28) {
     if (s.duck < 0) {
+      s.duckStart = s.tick
       s.duck = 0
       s.dry = true
     }
@@ -175,10 +192,13 @@ export function step(s, music) {
   // A moving bow crosses the upright silhouette. A lowered head clears the lower rail.
   const dx = center - reach(s.pos),
     dy = Math.max(0, depth(s) * 0.68 - 0.12)
+  if (s.beat >= 0 && depth(s) > 0.8) s.duckTime += dt
   const contact = s.armed && s.speed > 1 && dx <= radius && s.beat >= 0
   if (contact) {
     s.armed = false
     if (dx * dx + dy * dy > radius * radius && depth(s) > 0.4) {
+      if (s.tick - s.duckStart <= hz * 0.12) s.closeCalls++
+      if (!s.dodged) s.dodgeActions++
       s.avoid++
       s.dodged++
     } else {
@@ -198,6 +218,21 @@ export function step(s, music) {
       s.peak = Math.max(s.peak, s.heat)
     }
   }
+  // A stationary slide occupies space but has no impact energy. Follow its
+  // tip just far enough to clear the head. Reset only after it leaves.
+  const parked = s.beat >= 0 && !s.drain && dx <= radius && s.speed === 0
+  if (dx > radius || s.drain) s.brushed = false
+  const clearance = Math.sqrt(Math.max(0, radius * radius - dy * dy)) - dx
+  s.touching = parked && clearance >= 0 && s.aside <= clearance + 0.001
+  if (s.touching && oldDepth > depth(s) && !s.brushed && !s.shock) {
+    s.bumps++
+    s.bump = 0.42
+    s.brushed = true
+  }
+  const offset = parked ? Math.max(0, clearance + 0.035) : 0
+  s.aside += clamp(offset - s.aside, -dt * 2, dt * 1.35)
+  if (s.touching) s.heat = Math.min(1, s.heat + 0.19 * dt)
+  s.peak = Math.max(s.peak, s.heat)
   const t = m && !s.drain ? s.partial - s.pos + 1 : 0
   const bass = b ? (b % 12) + 36 + 12 * s.keys[1] : 0
   // Phrase accents can be prepared 230 ms early. Missing one mutes that note
@@ -239,6 +274,7 @@ export function step(s, music) {
     s.stroke = false
   }
   s.anger += (errors / 2 - s.anger) * dt * 1.65
+  s.peakAnger = Math.max(s.peakAnger, s.anger)
   s.crowd += (s.anger - s.crowd) * dt * 0.68
   if (s.flight > 1.07 && s.flight - dt <= 1.07) s.miss = depth(s) > 0.55
   s.flight = Math.max(0, s.flight - dt)

@@ -118,6 +118,7 @@ function reactions(s) {
     previous = {}
     nextCrowd = 0
   }
+  if (s.bumps > (previous.bumps || 0)) cue(520, 270, 0.13, 0.08)
   if (s.hit > (previous.hit || 0)) {
     cue(280, 64, 0.18, 0.29)
     cue(2850, 850, 0.115, 0.24, 0, 'air')
@@ -149,7 +150,7 @@ function reactions(s) {
     cue(163, 45, 0.24, 0.175, 0.028)
   }
   const { hit, stuns, drains, perfect, heat, scold, flight, tick } = s
-  previous = { hit, stuns, drains, perfect, heat, scold, flight, tick }
+  previous = { bumps: s.bumps, hit, stuns, drains, perfect, heat, scold, flight, tick }
 }
 export function perform(s, music) {
   if (!ctx) return
