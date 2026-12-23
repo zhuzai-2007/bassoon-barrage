@@ -4,6 +4,16 @@
 
 ![舞台](docs/shared/pair.png)
 
+## 选曲与存档
+
+进入「单人排练」或「同屏双人」，直接点节目单中的曲名，或按 ↑ ↓ 选曲。金色行是本场曲目。可以从任何一首开始，结算页点「换曲」继续。「后台试音」只有教学谱。
+
+主菜单的「乐团荣誉墙」可查看 24 枚徽章与各曲最佳纪录。切换难度、玩家席位或巴松的长号搭档性格会切换纪录分组。单人只为自己领取个人徽章。同屏两席都能获奖。合奏最佳、个人最佳和事故纪录分别取各自最高值。
+
+完成正式单人或同屏演出后自动存到本浏览器。不同网址、浏览器和离线文件通常不共享存档。要换设备，先在「乐团荣誉墙 → 演出纪录」导出 JSON，再到新设备导入。确认导入会替换旧纪录、音量、键位与偏好。清空纪录保留偏好和键位。隐私模式或禁用本地存储时请在关闭前导出。
+
+长号停在远把位时，巴松可以侧身继续演奏。抬头轻擦只记擦碰，收回再伸才有下一次完整攻击。
+
 ## 第一场
 
 用横屏桌面电脑、键盘、耳机和新版 Chrome 或 Edge。需要 WebGL 2、OffscreenCanvas 和 Web Audio。第一次可选「后台试音」。同屏双人共用一台电脑，各自选择难度。单人可选任一乐器，巴松手可选正经、调皮（默认）或恶霸长号搭档。
@@ -79,6 +89,6 @@ npm run portable
 
 运行 `npm start` 后在另一终端执行 `node tests/browser.js b`、`node tests/browser.js t`、`node tests/browser.js net` 与 `node tests/sound.js`。浏览器默认使用 Playwright 自带版本，可用 CHROME 指定可执行文件。截图保存在 test-results，录音写入根目录。完整命令见 [CI](.github/workflows/pages.yml)。
 
-Pages 在 Settings → Pages 选择 GitHub Actions。推送和 PR 均测试，只有 main 验收成功才部署 _site。静态测试可设 BASE_URL 为带末尾斜杠的站点地址，运行 `node tests/static.js`。在线房间仍为单进程内存状态，未验证跨公网实体双机同步。移动端、Safari 和 Firefox 未验收。静态测试包含 tests/local.js 的双人完整演出。可选运行 node tests/poses.js 检查关键姿态。详见[同屏验收](docs/SHARED.md)和[原始 QA](docs/QA.md)。
+Pages 在 Settings → Pages 选择 GitHub Actions。推送和 PR 均测试，只有 main 验收成功才部署 _site。静态测试可设 BASE_URL 为带末尾斜杠的站点地址，运行 `node tests/static.js`。在线房间仍为单进程内存状态，未验证跨公网实体双机同步。移动端、Safari 和 Firefox 未验收。静态测试包含 tests/local.js 的双人完整演出。同一静态地址运行 node tests/programme.js 可逐曲验证换曲、刷新、徽章和 JSON 备份恢复。可选运行 node tests/poses.js 检查关键姿态。详见[同屏验收](docs/SHARED.md)和[原始 QA](docs/QA.md)。
 
 项目整体许可证待定。资源许可及来源见 [SYSTEMS](docs/SYSTEMS.md) 和 [网页许可](public/credits.txt)。原始设计与 QA 记录保留 Cloud 交付时的环境和建库说明，当前部署以本文为准。

@@ -14,3 +14,7 @@
 以 GAME_DESIGN.md 首节和 docs/SHARED.md 为准。使用开发分支和 PR，未经明确同意不合并或发布。保持左右纵向谱与共享时钟。同屏一份模拟、零 NPC。按键由 controls.js 映射，任何改动都要检查组合按键、松键、失焦、暂停与在线输入兼容。注意主备闪避键同时持有。按住成本来自音乐时长。红光只能依据实际运动，眩晕不锁定操作。改姿态需同时复查嘴、手、琴、杯架及站起离座。
 
 用 Node 24 跑 README 的命令。重新生成 portable 和 pages，在 /bassoon-barrage/ 下跑 tests/static.js（含同屏），tests/poses.js 可用于抽查真实模拟的定格姿态。生成物保持忽略，交付时另附 HTML。
+
+## 本地进度
+
+读 GAME_DESIGN.md 开头的节目单增补。public/records.js 处理版本化本地进度。曲目 ID 与徽章 ID 一经发布保持稳定，勿把显示顺序当作标识。变更存档时保留 bb.keys 并兼容既有导出。完整正式演出在谢幕入口保存一次。个人奖限定人类席位，擦碰与主动击中分开。改动选曲或进度后在静态子路径运行 node tests/programme.js，核对三曲、分组和备份恢复。
