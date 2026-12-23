@@ -53,7 +53,7 @@ docker run --rm -p 3000:3000 bassoon-barrage
 
 ## 在线与离线
 
-[直接游玩](https://zhuzai-2007.github.io/bassoon-barrage/) · [下载基线单文件版](https://github.com/zhuzai-2007/bassoon-barrage/releases/download/v0.1.0-baseline/Bassoon-Barrage.html)
+[直接游玩](https://zhuzai-2007.github.io/bassoon-barrage/) · 离线版请按下方说明生成 Bassoon-Barrage.html。
 
 网页版支持后台试音和单人排练，两种乐器均由另一名 NPC 伴奏。点击开始后浏览器才会解锁音频。刷新会回到菜单。Pages 只提供静态文件，双人合奏需启动下方 Node 服务。当前没有同键盘双人模式。
 
