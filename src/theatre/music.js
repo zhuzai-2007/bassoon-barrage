@@ -1,6 +1,6 @@
 import { plans } from './desks.js'
 import { byVoice } from './seating.js'
-import { tide } from './band.js'
+import { tide, arrange } from './band.js'
 import { songs, positions, label } from '../../public/score.js'
 export const banks = {
   bassoon: ['B', 37, 41, 45, 48, 55, 60, 63, 68, 69],
@@ -86,7 +86,8 @@ export const repertoire = [
   })),
   tide,
 ]
-for (const score of repertoire) {
+for (const score of repertoire) markSlides(score)
+function markSlides(score) {
   const previous = new Map()
   for (const note of score.notes)
     if (byVoice[note.voice].name.toLowerCase().includes('trombone')) {
@@ -97,6 +98,45 @@ for (const score of repertoire) {
       previous.set(note.voice, last)
       note.slide = (last - 1) / 6
     }
+}
+// Each set of seven lit beacons becomes a four-bar subject. The replies
+// reharmonize its second notes, preserving the player's actual octave choices.
+export function nocturne(notes) {
+  if (
+    !Array.isArray(notes) ||
+    notes.length !== 7 ||
+    !notes.every((m) => Number.isInteger(m) && m >= 36 && m <= 71) ||
+    !scale.every((pc) => notes.some((m) => m % 12 === pc))
+  )
+    return null
+  const subject = [...notes, notes[0]]
+  const reverse = subject.slice().reverse()
+  const voices = [
+    subject,
+    reverse,
+    subject.map((m) => (m < 48 ? m + 12 : m >= 60 ? m - 12 : m)),
+    subject,
+  ]
+  const material = voices.flatMap((line, pass) =>
+    [0, 2, 4, 6].map((i) => {
+      const call = line.slice(i, i + 2)
+      const degree = scale.indexOf(call[1] % 12)
+      // Treat the call ending as the root, third or fifth. Finish on C add9.
+      const root = (degree + [0, 5, 3, 0][pass]) % 7
+      const chord =
+        pass === 3 && i === 6 ? [0, 4, 7, 2] : [0, 2, 4, 6].map((n) => scale[(root + n) % 7])
+      return [call, chord]
+    }),
+  )
+  const score = {
+    ...tide,
+    title: '七盏航灯 · 你的夜曲',
+    personal: true,
+    bpm: 80,
+    notes: arrange(material),
+  }
+  markSlides(score)
+  return score
 }
 export function rehearsal(score, lineups = plans()) {
   return {

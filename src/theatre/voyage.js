@@ -29,6 +29,7 @@ export function embark(w) {
     return true
   }
   if (!docked(w) || w.tuning) return false
+  if (w.lamps === 127) w.motif = []
   w.voyage = {
     time: 0,
     x: w.x,
@@ -58,7 +59,10 @@ export function sail(w, dt) {
   if (v.time >= duration) {
     w.voyage = null
     w.walk = false
-    w.message = '老秦　「到站了。巴松带走，船锚留下。」'
+    w.message =
+      v.played === 127
+        ? '老秦　「谱子送到指挥手上了。按 W 回剧院，等你开场。」'
+        : '老秦　「到站了。巴松带走，船锚留下。」'
     w.until = w.time + 3.5
   }
 }
@@ -73,9 +77,11 @@ export function beacons(w, dt) {
   if (i < 0) return
   v.held += dt
   if (v.held + 1e-8 < 0.28 || v.played & (1 << i)) return
+  w.motif.push(note)
   v.played |= 1 << i
   w.lamps |= 1 << i
   if (v.played === 127) {
+    w.premiere = w.motif.slice()
     w.festival = w.time
     w.message = '老秦　「全港都看见你了。汽笛下班吧。」'
     w.until = w.time + 3.4
@@ -88,14 +94,12 @@ export function pierHint(w) {
     const row = scale.map((_, i) => (played & (1 << i) ? '◆' : String(i + 1))).join(' ')
     return (
       (played === 127
-        ? '七盏航灯已亮，继续即兴。'
+        ? '七盏航灯已亮 · 已把你的音序编成 46 席夜曲。'
         : row + (w.lamps === 127 ? '　再吹七音重放烟花。' : '　每音吹稳 0.28 秒点灯。')) +
       ' F 快速返航'
     )
   }
   if (docked(w))
-    return w.tuning
-      ? '按 9 结束校音后可以登船。'
-      : '按 F 登船，航程 24 秒 · 带上巴松点亮对岸七盏航灯'
+    return w.tuning ? '按 9 结束校音后可以登船。' : '按 F 登船，航程 24 秒 · 点灯顺序会写成你的夜曲'
   return '沿栈桥走到中间的金色踏板 · F 登船　W 回前厅'
 }

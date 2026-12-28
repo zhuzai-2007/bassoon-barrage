@@ -12,10 +12,11 @@ try {
       resolveDir: process.cwd(),
       contents: `
  import {sampler,mix} from './src/theatre/audio.js'
- import {rehearsal} from './src/theatre/music.js'
- import {tide} from './src/theatre/band.js'
+ import {rehearsal,nocturne} from './src/theatre/music.js'
+ import {tide as original} from './src/theatre/band.js'
  import {step,theatre} from './src/theatre/world.js'
- window.capture=async()=>{
+ window.capture=async(night)=>{
+ const tide=night?nocturne([48,55,52,57,53,50,59]):original
  const rate=46080,ctx=new OfflineAudioContext(2,Math.ceil(rate*(tide.beats*60/tide.bpm+2)),rate)
  const audio=await sampler(ctx),r=rehearsal(tide),w=theatre()
  r.beat=0
@@ -48,7 +49,7 @@ try {
     bundle: true,
   })
   await p.addScriptTag({ content: bundle.outputFiles[0].text })
-  const result = await p.evaluate(() => window.capture())
+  const result = await p.evaluate((night) => window.capture(night), !!process.env.VOYAGE)
   assert.equal(result.count, 16)
   assert.equal(result.seats, 46)
   console.log(result.peak, result.seats)
@@ -72,7 +73,7 @@ try {
       '-b:a',
       '192k',
       '-y',
-      'test-results/tide.mp3',
+      process.env.VOYAGE ? 'test-results/nocturne.mp3' : 'test-results/tide.mp3',
     ],
     { input: Buffer.from(result.b64.split(',')[1], 'base64') },
   )

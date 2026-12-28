@@ -68,7 +68,45 @@ try {
     { timeout: 11000 },
   )
   assert.ok(await p.isEnabled('#rehearsal'))
-  await walk(['z', 28])
+  assert.match(await p.textContent('#rehearsal'), /回台演夜曲/)
+  if (!process.env.THEATRE_OFFLINE) await walk(['z', 28])
+  const selected = () => p.textContent('#programme option:checked')
+  assert.match(await selected(), /七盏航灯/)
+  await p.keyboard.press('8')
+  assert.match(await p.textContent('#partsTitle'), /七盏航灯/)
+  await p.click('#confirmDesks')
+  assert.match(await selected(), /七盏航灯/)
+  if (!process.env.THEATRE_OFFLINE) {
+    await p.reload()
+    await p.click('#start')
+    await p.waitForSelector('#intro', { state: 'hidden' })
+    const idx = (await p.locator('#programme option').count()) - 1
+    await p.selectOption('#programme', { index: idx })
+    assert.match(await selected(), /七盏航灯/)
+    await p.click('#rehearsal')
+    await p.waitForFunction(
+      () =>
+        +document.querySelector('canvas').dataset.beat > -0.2 &&
+        document.querySelector('canvas').dataset.beat !== '',
+    )
+    await p.keyboard.down('1')
+    await p.waitForTimeout(750)
+    await p.keyboard.up('1')
+    await p.keyboard.down('3')
+    await p.waitForTimeout(750)
+    await p.keyboard.up('3')
+    await p.waitForFunction(
+      () => document.querySelector('canvas').dataset.voices.split(',').length > 3,
+      null,
+      { timeout: 1200 },
+    )
+    await p.screenshot({ path: 'test-results/nocturne.png' })
+  }
+  if (process.env.THEATRE_OFFLINE) {
+    await p.click('#rehearsal')
+    await p.waitForFunction(() => +document.querySelector('canvas').dataset.z < 7)
+    assert.ok(await p.isVisible('#desk'))
+  }
   assert.deepEqual(errors, [])
   console.log('walked pier, boarded, played, returned to foyer')
 } finally {

@@ -9,8 +9,17 @@ import { hosts, nearby, restoreTickets, talk } from './requests.js'
 import { auditions, byVoice } from './seating.js'
 import { drawMap } from './map.js'
 import { atBench, restore, reeds } from './reeds.js'
-import { dt, theatre, step, interact, blocked, atStool } from './world.js'
-import { groups, keyPitch, keyName, label, choose, repertoire, rehearsal } from './music.js'
+import { solo, dt, theatre, step, interact, blocked, atStool } from './world.js'
+import {
+  nocturne,
+  groups,
+  keyPitch,
+  keyName,
+  label,
+  choose,
+  repertoire,
+  rehearsal,
+} from './music.js'
 import { sampler, mix } from './audio.js'
 const $ = (id) => document.getElementById(id),
   canvas = /** @type {HTMLCanvasElement} */ ($('stage')),
@@ -51,8 +60,21 @@ function clear(keepTail = false) {
 }
 const parts = /** @type {HTMLDialogElement} */ ($('parts'))
 const tideIndex = repertoire.findIndex((s) => s.band)
+const themeSlot = 'bb.theatre.nocturne.v1'
+const personalIndex = repertoire.length
+function programmeTheme(notes, select) {
+  const score = nocturne(notes)
+  if (!score) return
+  repertoire[personalIndex] = score
+  const entry = new Option(score.title + ' · ' + score.bpm + ' BPM', String(personalIndex))
+  options.options[personalIndex] = entry
+  if (select) options.selectedIndex = personalIndex
+}
+try {
+  programmeTheme(JSON.parse(localStorage.getItem(themeSlot)), false)
+} catch {}
 const editor = editDesks(parts, repertoire[tideIndex], () => {
-  options.selectedIndex = tideIndex
+  if (options.selectedIndex !== personalIndex) options.selectedIndex = tideIndex
 })
 parts.onclose = () => {
   clear()
@@ -66,6 +88,9 @@ $('lineup').onclick = () => {
     return
   }
   clear()
+  const title = options.selectedIndex === personalIndex ? '七盏航灯' : '潮线'
+  $('partsTitle').textContent = title + ' · 分排'
+  $('confirmDesks').textContent = '应用并选《' + title + '》'
   editor.open()
 }
 const request = /** @type {HTMLDialogElement} */ ($('request'))
@@ -370,7 +395,11 @@ $('dismiss').onclick = () => {
   $('review').hidden = true
   canvas.focus()
 }
+function pierConcert() {
+  return !run && world.z > 29.35 && !world.voyage && options.selectedIndex === personalIndex
+}
 $('rehearsal').onclick = () => {
+  if (world.tuning) return
   if (world.voyage) return
   if (paused) pause()
   if (run) {
@@ -378,6 +407,22 @@ $('rehearsal').onclick = () => {
     return
   }
   clear()
+  if (pierConcert()) {
+    Object.assign(world, {
+      x: solo.x,
+      y: 0,
+      z: solo.z,
+      yaw: 0,
+      sit: true,
+      home: true,
+      stand: 0,
+      walk: false,
+      until: 0,
+    })
+    yaw = 0.49
+    switchView(0)
+    if (!map.hidden) $('guide').click()
+  }
   run = rehearsal(repertoire[+options.value], editor.saved)
   run.startElbows = world.elbows
   run.breaks = world.breath.breaks
@@ -401,13 +446,16 @@ function panel() {
   showSeat()
   $('tour').hidden = !!run || !!world.voyage
   $('rehearsal').toggleAttribute('disabled', !!world.voyage || !!world.tuning)
+  if (!run) $('rehearsal').textContent = pierConcert() ? '回台演夜曲' : '开始排练'
   const air = world.breath
   $('lineup').hidden = !!world.voyage || (!!run && !run.score.band)
   const plan = run?.nextPlan || 0
   const count = editor.saved[plan].filter(Boolean).length
   $('lineup').textContent = run?.score.band
     ? '编制 ' + (plan ? 'B' : 'A') + ' · ' + count + '席 ⇄ 8'
-    : '潮线分排 · 8'
+    : options.selectedIndex === personalIndex
+      ? '夜曲分排 · 8'
+      : '潮线分排 · 8'
   if (run?.score.band && run.locked && run.nextPlan !== run.plan)
     $('lineup').textContent = '下轮 ' + (plan ? 'B' : 'A') + ' · ' + count + '席 ⇄ 8'
   canvas.dataset.plan = run?.score.band ? String(run.locked ? run.plan : run.nextPlan) : ''
@@ -666,6 +714,13 @@ function pulse() {
       return
     }
   }
+  if (world.premiere) {
+    programmeTheme(world.premiere, true)
+    try {
+      localStorage.setItem(themeSlot, JSON.stringify(world.premiere))
+    } catch {}
+    world.premiere = null
+  }
   if (run?.request) saveTickets()
   room.update(world, facing(), !!run || !!world.voices[0])
   mix(audio, world, run, facing())
@@ -767,7 +822,7 @@ const stageReady = prepareStage().catch((e) => {
   fail('无法进入剧院 · ' + e.message)
   return false
 })
-for (const id of ['start', 'openBand', 'openTour']) $(id).onclick = () => enter(id)
+for (const id of ['start', 'openBand', 'openTour', 'openPier']) $(id).onclick = () => enter(id)
 async function enter(id) {
   if (!opening || paused) return
   opening = false
@@ -796,6 +851,9 @@ async function enter(id) {
     last = ctx.currentTime
     $('intro').hidden = true
     canvas.focus()
+    if (id === 'openPier') {
+      Object.assign(world, { x: 2, y: 0.85, z: 34.85, stand: 1, home: false })
+    }
     if (id === 'openTour') $('tour').click()
     if (id === 'openBand') {
       options.selectedIndex = tideIndex

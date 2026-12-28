@@ -51,7 +51,7 @@ export function talk(w) {
   if (state === 'ready') w.tickets[h.id] = 'claimed'
 }
 export function observe(w, r) {
-  if (!r.score.interactive || r.bar < 0) return
+  if (r.score.personal || !r.score.interactive || r.bar < 0) return
   const h = hosts[r.score.band ? 1 : 0]
   if (w.tickets[h.id] !== 'accepted') return
   const log = (r.request ??= { last: -2, count: 0 })

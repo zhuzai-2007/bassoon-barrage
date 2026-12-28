@@ -7,7 +7,7 @@ const browser = await chromium.launch({
 })
 try {
   await mkdir('test-results', { recursive: true })
-  for (const mode of ['Band', 'Tour']) {
+  for (const mode of ['Band', 'Tour', 'Pier']) {
     const p = await browser.newPage({
       viewport: { width: 1280, height: 800 },
       reducedMotion: mode === 'Tour' ? 'reduce' : 'no-preference',
@@ -30,7 +30,13 @@ try {
     await p.waitForSelector('#intro', { state: 'hidden', timeout: 8000 })
     await p.waitForFunction(() => +document.querySelector('canvas').dataset.frames >= 3)
     if (mode === 'Tour') assert.ok(await p.isVisible('#soundcheck'))
-    else {
+    else if (mode === 'Pier') {
+      assert.match(await p.textContent('#place'), /栈桥/)
+      await p.keyboard.press('f')
+      await p.waitForFunction(() =>
+        document.getElementById('place').textContent.includes('末班渡船'),
+      )
+    } else {
       assert.ok(await p.isVisible('#desk'))
       assert.match(await p.locator('#programme option:checked').textContent(), /潮线/)
     }

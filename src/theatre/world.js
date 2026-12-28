@@ -77,6 +77,8 @@ export function theatre() {
     lights: lights(),
     voyage: null,
     lamps: 0,
+    motif: [],
+    premiere: null,
     absorb: false,
     drape: 0,
     festival: -10,

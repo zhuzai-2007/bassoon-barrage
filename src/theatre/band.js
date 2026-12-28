@@ -136,9 +136,9 @@ const patterns = [[0], [0.5, 1.25, 1.5, 1.75], [0], [1]]
 function register(m, low) {
   return low + ((m - low + 120) % 12)
 }
-function arrange() {
+export function arrange(material = phrases) {
   const notes = []
-  phrases.forEach(([call, chord], bar) => {
+  material.forEach(([call, chord], bar) => {
     const phase = Math.floor(bar / 4),
       start = bar * 4
     call.forEach((m, j) => notes.push({ voice: 0, m, at: start + j, end: start + j + 1, v: 1 }))
