@@ -1,3 +1,4 @@
+import { staticScene } from './visibility.js'
 import * as T from 'three'
 import { seats, audience, deskX } from './world.js'
 import { halo } from '../../public/stage.js'
@@ -15,7 +16,9 @@ const shapes = {
 }
 const cloth = new T.MeshPhongMaterial({ shininess: 14, side: T.DoubleSide }),
   shade = new T.MeshBasicMaterial({ map: halo, transparent: true, depthWrite: false })
-export function batch(scene) {
+const simple = new T.MeshLambertMaterial({ side: T.DoubleSide })
+const coarse = new T.SphereGeometry(1, 7, 5)
+export function batch(scene, software = false) {
   const pool = new Map()
   function begin() {
     for (const m of pool.values()) m.count = 0
@@ -24,8 +27,8 @@ export function batch(scene) {
     let m = pool.get(k)
     if (!m) {
       m = new T.InstancedMesh(
-        shapes[k],
-        k === 'shade' ? shade : cloth,
+        software && k === 'ball' ? coarse : shapes[k],
+        k === 'shade' ? shade : software ? simple : cloth,
         k === 'ball' ? 4800 : k === 'rod' || k === 'box' ? 2100 : 400,
       )
       m.frustumCulled = false
@@ -48,20 +51,26 @@ export function batch(scene) {
   }
   function end() {
     for (const m of pool.values()) {
+      if (!m.count) continue
+      m.instanceMatrix.clearUpdateRanges()
+      m.instanceColor.clearUpdateRanges()
+      m.instanceMatrix.addUpdateRange(0, m.count * 16)
+      m.instanceColor.addUpdateRange(0, m.count * 3)
       m.instanceMatrix.needsUpdate = true
       m.instanceColor.needsUpdate = true
     }
   }
   const shadow = (x, y, z, w, h) => put('shade', 0x241320, x, y + 0.011, z, w, h, 1, -Math.PI / 2)
-  return { begin, put, line, shadow, end }
+  const freeze = () => staticScene(pool, end)
+  return { begin, put, line, shadow, end, freeze }
 }
 export const gold = 0xe3ac59,
   oak = 0x653326,
   velvet = 0x8a1c32,
   paper = 0xffebbd,
   ink = 0x211926
-export function hall(scene) {
-  const { put, line, shadow, end } = batch(scene)
+export function hall(scene, software) {
+  const { put, line, shadow, end, freeze } = batch(scene, software)
   const box = (...args) => put('box', ...args),
     ball = (...args) => put('ball', ...args)
   for (let i = 0; i < 96; i++)
@@ -213,4 +222,5 @@ export function hall(scene) {
     box(paper, deskX(seat), 1.13, z + 0.63, 0.52, 0.32, 0.012, -0.25)
   }
   end()
+  return freeze()
 }

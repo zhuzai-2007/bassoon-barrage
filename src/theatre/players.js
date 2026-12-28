@@ -19,15 +19,16 @@ function profile(i) {
   }
 }
 const looks = Array.from({ length: 142 }, (_, i) => profile(i))
-export function cast(scene) {
-  const { begin, put, line, end, shadow } = batch(scene)
-  function draw(w, frustum) {
+export function cast(scene, software) {
+  const { begin, put, line, end, shadow } = batch(scene, software)
+  function draw(w, frustum, camera) {
     begin()
     shadow(w.x, w.y, w.z, 1.42, 1.24)
     function person(i, seat, spectator) {
       const { x, z, name, voice } = seat
       if (!frustum.intersectsSphere({ center: { x, y: (seat.y || 0) + 1, z }, radius: 1.85 }))
         return
+      const distant = software && Math.hypot(x - camera.x, z - camera.z) > 11
       const { hair: tone, skin: c, suit, style, h } = looks[i],
         coat = spectator ? suit : i % 2 ? 0x1b3542 : 0x222038
       const angle = spectator ? Math.PI : Math.atan2(-x, 6.2 - z)
@@ -74,6 +75,13 @@ export function cast(scene) {
       face(tone, 0, 0.06, -0.169, 0.305, style === 2 ? 0.37 : 0.25, 0.18)
       if (style === 1 || style === 6) face(tone, 0, 0.376, -0.14, 0.175, 0.16, 0.17)
       if (style === 4 || style === 3) face(tone, 0.114, 0.24, 0.17, 0.216, 0.142, 0.101)
+      if (distant && spectator) {
+        if (camera.z < z)
+          for (const d of [-1, 1]) face(ink, d * 0.116, 0.01, 0.278, 0.048, 0.059, 0.025)
+        for (const d of [-1, 1])
+          join(coat, [d * 0.195, neck - 0.1, 0], [d * 0.23, hip + 0.12, 0.18], 0.107)
+        return
+      }
       const blink = (w.time + i * 0.47) % 4.3 < 0.12 ? 0.14 : 1
       face(0x762f32, 0, -0.148, 0.257, 0.057, 0.018, 0.02)
       face(c, 0, -0.065, 0.28, 0.043, 0.043, 0.044)

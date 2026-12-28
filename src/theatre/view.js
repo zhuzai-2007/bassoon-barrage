@@ -24,9 +24,9 @@ export function renderer(canvas) {
     l.position.set(x, y, z)
     scene.add(l)
   }
-  hall(scene)
+  const drawHall = hall(scene, software)
   const caseModels = reedCase(scene)
-  const draw = cast(scene),
+  const draw = cast(scene, software),
     b = musician(scene, 1, 0, 0, false),
     t = musician(scene, 0, brass.x, brass.z, false),
     c = musician(scene, 2, 0, 6.2, false)
@@ -129,7 +129,8 @@ export function renderer(canvas) {
     frustum.setFromProjectionMatrix(
       projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     )
-    draw(w, frustum)
+    drawHall(frustum)
+    draw(w, frustum, camera.position)
     engine.render(scene, camera)
     if (software) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
   }
