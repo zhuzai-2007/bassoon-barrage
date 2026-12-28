@@ -231,6 +231,11 @@ export function renderer(canvas, backend = 'auto') {
       camera.position.copy(local(1.13, 1.86 + 0.53 * w.stand, 3.08))
       camera.lookAt(local(0.53, 1.18 + 0.53 * w.stand, 0.34))
     }
+    if (shot === 7) {
+      const drift = 0.14 * Math.sin(w.time * 0.32)
+      camera.position.set(2.46 + drift, 2.63, 7.33 - drift)
+      camera.lookAt(-0.97, 1.41, 3.77)
+    }
     const seat = ear(w)
     if (seat) {
       camera.position.set(seat.x, seat.y, seat.z)

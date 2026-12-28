@@ -663,30 +663,85 @@ function fail(msg) {
   audio?.silence()
   paused = true
 }
-$('start').onclick = async () => {
-  $('start').setAttribute('disabled', '')
+// Render the opening tableau with the same worker, instruments and cast. The
+// audio context is only created after a deliberate click. While in the menu,
+// leave at most one frame pending and honour reduced-motion preferences.
+let pack,
+  opening = true,
+  marqueeTimer
+async function prepareStage() {
+  pack = $('embedded') ? JSON.parse($('embedded').textContent) : null
+  const url = pack
+    ? URL.createObjectURL(
+        new Blob([Uint8Array.from(atob(pack.worker), (c) => c.charCodeAt(0))], {
+          type: 'text/javascript',
+        }),
+      )
+    : './dist/worker.js'
+  worker = new Worker(url, { type: pack ? 'classic' : 'module' })
+  const ready = new Promise((resolve, reject) => {
+    worker.onerror = (e) => reject(Error(e.message || '浏览器无法加载三维线程'))
+    worker.onmessage = (e) => (e.data.error ? reject(Error(e.data.error)) : resolve(true))
+  })
+  const off = canvas.transferControlToOffscreen()
+  worker.postMessage({ canvas: off }, [off])
+  await ready
+  if (pack) URL.revokeObjectURL(url)
+  worker.onerror = (e) => fail('无法绘制剧院 · ' + (e.message || '请重新加载'))
+  const tableau = theatre()
+  tableau.lights.fade = 0.81
+  tableau.lights.lead = 0.35
+  const still = matchMedia('(prefers-reduced-motion: reduce)')
+  function marquee() {
+    if (!opening || paused) return
+    if (document.hidden) {
+      marqueeTimer = setTimeout(marquee, 350)
+      return
+    }
+    tableau.time = still.matches ? 1.35 : performance.now() / 1000
+    tableau.beat = tableau.time * 0.65
+    worker.postMessage({
+      shot: 7,
+      w: tableau,
+      yaw: 0,
+      elevation: 0.31,
+      zoom: 5,
+      size: [innerWidth, innerHeight, devicePixelRatio],
+    })
+  }
+  worker.onmessage = (e) => {
+    if (e.data.error) return fail(e.data.error)
+    $('intro').dataset.ready = 'true'
+    if (!still.matches) marqueeTimer = setTimeout(marquee, 75)
+  }
+  window.addEventListener('resize', () => {
+    if (opening && still.matches) {
+      clearTimeout(marqueeTimer)
+      marqueeTimer = setTimeout(marquee, 140)
+    }
+  })
+  marquee()
+  return true
+}
+const stageReady = prepareStage().catch((e) => {
+  fail('无法进入剧院 · ' + e.message)
+  return false
+})
+for (const id of ['start', 'openBand', 'openTour']) $(id).onclick = () => enter(id)
+async function enter(id) {
+  if (!opening || paused) return
+  opening = false
+  clearTimeout(marqueeTimer)
+  for (const b of document.querySelectorAll('#intro button')) b.setAttribute('disabled', '')
   $('error').textContent = '乐手正在入座…'
   try {
     ctx = new AudioContext({ latencyHint: 'interactive' })
     await ctx.resume()
-    const pack = $('embedded') ? JSON.parse($('embedded').textContent) : null
-    const url = pack
-      ? URL.createObjectURL(
-          new Blob([Uint8Array.from(atob(pack.worker), (c) => c.charCodeAt(0))], {
-            type: 'text/javascript',
-          }),
-        )
-      : './dist/worker.js'
-    worker = new Worker(url, { type: pack ? 'classic' : 'module' })
-    const ready = new Promise((resolve, reject) => {
-      worker.onerror = (e) => reject(Error(e.message || '浏览器无法加载三维线程'))
-      worker.onmessage = (e) => (e.data.error ? reject(Error(e.data.error)) : resolve(true))
-    })
-    const off = canvas.transferControlToOffscreen()
-    worker.postMessage({ canvas: off }, [off])
-    const [sound] = await Promise.all([sampler(ctx, ctx.destination, pack?.sounds), ready])
-    if (pack) URL.revokeObjectURL(url)
-    worker.onerror = (e) => fail('无法绘制剧院 · ' + (e.message || '请重新加载'))
+    if (!(await stageReady)) return
+    const sound = await sampler(ctx, ctx.destination, pack?.sounds)
+    pack = null
+    if (paused) return
+    clearTimeout(marqueeTimer)
     $('error').textContent = ''
     worker.onmessage = (e) => {
       if (e.data.error) return fail(e.data.error)
@@ -701,6 +756,12 @@ $('start').onclick = async () => {
     last = ctx.currentTime
     $('intro').hidden = true
     canvas.focus()
+    if (id === 'openTour') $('tour').click()
+    if (id === 'openBand') {
+      options.selectedIndex = tideIndex
+      $('rehearsal').click()
+    }
+    panel()
     setInterval(pulse, 8)
     setInterval(panel, 40)
     render()

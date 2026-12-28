@@ -142,38 +142,147 @@
       gap: 12px;
       color: #ffd593;
     }
+    body:has(#intro:not([hidden]))
+      :is(header, section, footer, aside, #seatPanel, #soundcheck, #msg, #map) {
+      display: none;
+    }
     #intro {
       position: fixed;
       inset: 0;
-      background: radial-gradient(ellipse at top, #6e3435, #170e1b 80%);
-      display: grid;
-      place-items: center;
+      overflow: auto;
+      background:
+        linear-gradient(90deg, #0b101afc 0%, #10111de8 27%, #11162377 47%, transparent 66%),
+        linear-gradient(0deg, #0c101ce3, transparent 22%, transparent 79%, #0c101c96);
+      display: flex;
+      align-items: safe center;
     }
     #intro[hidden],
     [hidden] {
       display: none;
     }
     article {
-      width: min(510px, 90vw);
-      padding: 36px;
-      text-align: center;
-      background: #251623ef;
-      border: 1px solid #bd945f;
-      outline: 1px solid #bd945f77;
-      outline-offset: 7px;
-      box-shadow: 0 30px 70px #10081599;
+      width: min(410px, 49vw);
+      margin: 42px 0 42px clamp(24px, 7vw, 126px);
+      text-shadow: 0 2px 10px #0007;
     }
-    h1 {
-      font: 600 47px serif;
-      letter-spacing: 10px;
-      margin: 22px auto;
+    #marque {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      color: #e5be83;
+      font-weight: 600;
+      letter-spacing: 0.32em;
+      font-size: 13px;
     }
-    article small {
-      letter-spacing: 4px;
+    #marque svg {
+      width: 54px;
+      height: 54px;
+    }
+    #intro h1 {
+      font: 600 clamp(44px, 5.7vw, 88px)/1.2 serif;
+      letter-spacing: 0.09em;
+      margin: 20px 0 0;
+      color: #fff2cf;
+    }
+    #intro h2 {
+      font: normal clamp(12px, 1.18vw, 18px)/1.6 serif;
+      letter-spacing: 0.34em;
+      color: #e2bb80;
+      margin: 8px 0 22px;
+    }
+    article p {
+      max-width: 22em;
+      line-height: 1.92;
+      color: #e5dad2;
+      margin: 18px 0 24px;
+    }
+    article nav {
+      width: min(320px, 94%);
+      display: grid;
+      gap: 8px;
     }
     article button {
-      margin: 10px;
-      padding: 9px 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 11px 18px;
+      border-radius: 3px;
+      text-align: left;
+      font-size: 16px;
+      background: #141d2ada;
+    }
+    article button span {
+      font-size: 12px;
+      opacity: 0.82;
+      letter-spacing: 0.08em;
+    }
+    article .back {
+      position: static;
+      transform: none;
+      background: none;
+      padding: 0;
+      border: none;
+      box-shadow: none;
+      width: auto;
+      text-align: left;
+      margin-top: 18px;
+    }
+    article .back a {
+      padding: 0 18px 0 0;
+      border: none;
+      background: none;
+      font-size: 14px;
+      color: #e1c395;
+    }
+    article #error {
+      margin: 0;
+      font-size: 13px;
+      color: #ffcf97;
+    }
+    #intro .castline {
+      position: absolute;
+      bottom: 6%;
+      right: 5%;
+      color: #ffe8bc;
+      text-align: right;
+      letter-spacing: 0.22em;
+      font-size: 13px;
+    }
+    @media (max-width: 790px), (max-height: 595px) {
+      #intro .castline {
+        display: none;
+      }
+      article {
+        margin: 22px 5vw;
+        width: 55vw;
+      }
+      #marque svg {
+        width: 34px;
+        height: 34px;
+      }
+      #intro h1 {
+        font-size: 40px;
+        margin-top: 6px;
+      }
+      #intro h2 {
+        font-size: 11px;
+        margin: 4px 0 8px;
+      }
+      article p {
+        font-size: 13px;
+        margin: 12px 0;
+      }
+      article button {
+        padding: 7px 13px;
+      }
+    }
+    @media (max-width: 550px) {
+      article {
+        width: 90vw;
+      }
+      #intro {
+        background: #0c111bd6;
+      }
     }
     #msg {
       position: fixed;
@@ -788,16 +897,32 @@
   </dialog>
   <div id="intro">
     <article>
-      <small>港湾剧院　／　夜场排练</small>
+      <div id="marque">
+        <svg
+          viewBox="0 0 60 60"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          aria-hidden="true"
+        >
+          <circle cx="30" cy="29" r="26" />
+          <path
+            d="M14 35V25m5 11V21m5 16V17m6 21V10m6 27V17m5 19V21m5 14V25 M8 39Q19 35 30 39T52 39M13 45Q19 42 30 45T47 45"
+          />
+        </svg>
+        港湾剧院　夜场
+      </div>
       <h1>末班渡船</h1>
-      <p>
-        你坐在第一排，负责巴松领奏。吹出前两拍，指挥会让你选中的声部接话。想跟长号挤一张谱架，按 P
-        找到合排凳，小心他的右肘。
-      </p>
-      <p>绕过指挥台，穿过观众席中央过道。临港前厅有人想请你为夜渡船领奏。</p>
-      <button class="go" id="start">进入剧院</button><a href="./">返回</a>
-      <p id="error">选《潮线》领奏 46 席管乐团 · 另有八重奏与三首二重奏</p>
+      <h2>THE LAST FERRY</h2>
+      <p>今晚由你领奏巴松。船长在前厅等一首送行曲，长号手在台上保证，他的右肘绝不抢拍。</p>
+      <nav>
+        <button class="go" id="start">进入剧院<span>自由探索　→</span></button>
+        <button id="openBand">领奏《潮线》<span>46 席管乐团</span></button>
+        <button id="openTour">巡场校音<span>寻找三位首席</span></button>
+      </nav>
+      <div class="back"><a href="./">返回</a><span id="error" role="status"></span></div>
     </article>
+    <div class="castline">港湾管乐团　／　巴松首席</div>
   </div>
   <script type="module" src="./dist/theatre.js"></script>
 </html>
