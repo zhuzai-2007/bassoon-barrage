@@ -55,7 +55,7 @@ export function nearbyPlayer(w) {
   return w.tuning ? stations.find((s) => distance(w, s) < range) : null
 }
 export function startTour(w, random = Math.random) {
-  if (stations.some((s) => distance(w, s) < clearance)) return false
+  if (w.voyage || stations.some((s) => distance(w, s) < clearance)) return false
   const zero = Math.floor(random() * 3),
     sign = random() < 0.5 ? 1 : -1
   w.tuning = {

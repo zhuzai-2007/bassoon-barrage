@@ -1,3 +1,4 @@
+import { boardwalk } from './pier.js'
 import { stroke, curtainCall } from './conducting.js'
 import { stageShader } from './lighting.js'
 import { ear } from './house.js'
@@ -9,7 +10,7 @@ import { reedCase } from './cane.js'
 import * as T from 'three'
 import { musician, bassoon, trombone } from '../../public/stage.js'
 import { brass, floor, elbowLocal } from './world.js'
-import { hall, partition } from './hall.js'
+import { batch, hall, partition } from './hall.js'
 import { cast } from './players.js'
 
 export function renderer(canvas, backend = 'auto') {
@@ -42,6 +43,11 @@ export function renderer(canvas, backend = 'auto') {
   const wall = new T.Group()
   architecture.add(wall)
   const drawWall = partition(wall, software)
+  const pier = new T.Group()
+  architecture.add(pier)
+  const planks = batch(pier, software)
+  boardwalk(planks.put, planks.line)
+  const drawPier = planks.freeze()
   const drawHall = hall(architecture, software)
   const drawFoyer = foyer(architecture, software),
     drawBoat = waterfront(scene, software)
@@ -99,7 +105,8 @@ export function renderer(canvas, backend = 'auto') {
         0.238 + 0.532 * d + away * 0.48,
       )
       .sub(new V(-0.648, 0.039, 0).applyQuaternion(instrument.quaternion))
-    const support = (x, z) => floor(w.z - x * Math.sin(w.yaw) + z * Math.cos(w.yaw)) - w.y
+    const support = (x, z) =>
+      w.voyage ? 0 : floor(w.z - x * Math.sin(w.yaw) + z * Math.cos(w.yaw)) - w.y
     for (let j = 0; j < 2; j++) {
       const grip = new V(...palms[j])
         .applyQuaternion(instrument.quaternion)
@@ -190,7 +197,7 @@ export function renderer(canvas, backend = 'auto') {
     elevation += 0.25 * close
     elevation -= 0.17 * T.MathUtils.smoothstep(w.z, 16, 20)
     const h = zoom * Math.cos(elevation)
-    let cz = T.MathUtils.clamp(w.z + Math.cos(yaw) * h, -13.45, 29.56)
+    let cz = T.MathUtils.clamp(w.z + Math.cos(yaw) * h, -13.45, w.z > 29.35 ? 43.4 : 29.56)
     if (w.z < -7.5 && cz > -7.58) cz = Math.max(-13.5, w.z - Math.abs(Math.cos(yaw) * h))
     if (w.z > -7 && cz < -6.84) cz = -6.84
     camera.position.set(
@@ -199,6 +206,29 @@ export function renderer(canvas, backend = 'auto') {
       cz,
     )
     camera.lookAt(w.x + 0.2 * close, w.y + 1.45 + 0.26 * close, w.z - 0.24 * close)
+    if (!shot && w.z > 29.35) {
+      const behind = Math.max(0, Math.min(1, (w.z - 28) / 3))
+      const distance = Math.min(h, 5.7)
+      camera.position.set(
+        w.x + Math.sin(yaw) * distance,
+        w.y + 1.6 + Math.sin(elevation + 0.12) * distance,
+        Math.min(43.4, w.z + Math.cos(yaw) * distance),
+      )
+      if (w.z < 35 && camera.position.z < 30)
+        camera.position.x = 2 + (camera.position.x - 2) * (1 - behind)
+      camera.lookAt(w.x, w.y + 1.48, w.z)
+    }
+    if (!shot && w.voyage) {
+      const mix = T.MathUtils.smoothstep(Math.min(w.voyage.time, 24 - w.voyage.time), 0.05, 1.28)
+      const distance = Math.max(4, Math.min(10, zoom * 1.16))
+      const ride = new V(
+        w.x + Math.sin(yaw) * distance,
+        3.74 + (elevation - 0.38) * distance,
+        T.MathUtils.clamp(w.z + Math.cos(yaw) * distance, 30.46, 42.73),
+      )
+      camera.position.lerp(ride, mix)
+      camera.lookAt(w.x - mix * 0.84, w.y + 1.48 + mix * 0.63, w.z)
+    }
     if (!shot && w.tuning?.still > 0.22 && !w.tuning.manual) {
       const s = nearbyPlayer(w)
       const x = (w.x + s.x) / 2,
@@ -264,6 +294,8 @@ export function renderer(canvas, backend = 'auto') {
       (w.z < 17.8 && camera.position.z < 17.45) ||
       (w.z > 18.4 && camera.position.z > 18.55)
     if (wall.visible) drawWall(frustum)
+    pier.visible = !(w.voyage && w.z > 35.85 && camera.position.z < 35.8)
+    if (pier.visible) drawPier(frustum)
     drawHall(frustum)
     drawFoyer(frustum)
     drawBoat(w)

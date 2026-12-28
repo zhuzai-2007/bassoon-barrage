@@ -1,3 +1,4 @@
+import { embark, pierHint } from './voyage.js'
 import { seatPanel, moveSeat } from './house.js'
 import { startTour, nearbyPlayer } from './tuning.js'
 import { tuner } from './tuner.js'
@@ -58,7 +59,7 @@ parts.onclose = () => {
   canvas.focus()
 }
 $('lineup').onclick = () => {
-  if (!audio || paused || world.tuning) return
+  if (!audio || paused || world.voyage || world.tuning) return
   if (run) {
     changePlan(run)
     canvas.focus()
@@ -203,7 +204,7 @@ $('guide').onclick = () => {
   canvas.focus()
 }
 $('tour').onclick = () => {
-  if (!audio || run || paused) return
+  if (!audio || run || paused || world.voyage) return
   clear()
   switchView(0)
   if (world.tuning) world.tuning = null
@@ -287,6 +288,17 @@ window.onkeydown = (e) => {
   keys.add(code)
   if (world.tuning && code === 'KeyF') return
   if (world.tuning && code === 'KeyT') return $('listenOnly').click()
+  if (code === 'KeyF' && !run && world.z > 29.35) {
+    if (embark(world)) {
+      switchView(0)
+      $('review').hidden = true
+      if (!map.hidden) $('guide').click()
+    } else {
+      world.message = pierHint(world)
+      world.until = world.time + 3
+    }
+    return
+  }
   if (code === 'KeyF' && !run && nearby(world)) return showRequest(nearby(world))
   if (code === 'KeyF' && atBench(world) && !run) {
     selectReed(equipped.index, equipped.trim)
@@ -355,6 +367,7 @@ $('dismiss').onclick = () => {
   canvas.focus()
 }
 $('rehearsal').onclick = () => {
+  if (world.voyage) return
   if (paused) pause()
   if (run) {
     finish()
@@ -382,9 +395,10 @@ $('rehearsal').onclick = () => {
 function panel() {
   tuner(world)
   showSeat()
-  $('tour').hidden = !!run
+  $('tour').hidden = !!run || !!world.voyage
+  $('rehearsal').toggleAttribute('disabled', !!world.voyage || !!world.tuning)
   const air = world.breath
-  $('lineup').hidden = !!run && !run.score.band
+  $('lineup').hidden = !!world.voyage || (!!run && !run.score.band)
   const plan = run?.nextPlan || 0
   const count = editor.saved[plan].filter(Boolean).length
   $('lineup').textContent = run?.score.band
@@ -458,39 +472,47 @@ function panel() {
       $('salute').textContent = '看观众 · ' + claps + ' 鼓掌 / ' + rises + ' 起立'
     }
     const h = nearby(world)
-    const route = h
-      ? 'F 交谈 · ' + h.person
-      : world.z > 18
-        ? '沿中线按 W 回剧场 · A 找小满，D 找老秦'
-        : world.z > 14
-          ? '中央门按 S 进入临港前厅'
-          : atStool(world)
-            ? '合排凳 · 试试《小星星》里的第六、七把位'
-            : atBench(world)
-              ? 'F 打开哨片盒'
-              : world.z < -7.5
-                ? '工作台在后台左侧 · 靠近绿灯'
-                : world.z > 7.5
-                  ? 'W 回舞台 · S 穿过后排中央门去前厅'
-                  : Math.abs(world.x) > 9.9
-                    ? 'W 沿侧廊进入后台'
-                    : world.z > 4.4
-                      ? 'A 沿台前向左到侧廊，再按 W 进后台'
-                      : '去工作台 · S 离座，沿台前向左到侧廊，再按 W 进后台'
+    const route =
+      world.z > 29.35
+        ? pierHint(world)
+        : h
+          ? 'F 交谈 · ' + h.person
+          : world.z > 18
+            ? 'W 回剧场 · A 找小满，D 找老秦 · S 从中央偏右出海'
+            : world.z > 14
+              ? '中央门按 S 进入临港前厅'
+              : atStool(world)
+                ? '合排凳 · 试试《小星星》里的第六、七把位'
+                : atBench(world)
+                  ? 'F 打开哨片盒'
+                  : world.z < -7.5
+                    ? '工作台在后台左侧 · 靠近绿灯'
+                    : world.z > 7.5
+                      ? 'W 回舞台 · S 穿过后排中央门去前厅'
+                      : Math.abs(world.x) > 9.9
+                        ? 'W 沿侧廊进入后台'
+                        : world.z > 4.4
+                          ? 'A 沿台前向左到侧廊，再按 W 进后台'
+                          : '去工作台 · S 离座，沿台前向左到侧廊，再按 W 进后台'
     $('route').textContent =
       world.z > 18
         ? route
         : '哨片「' + reeds[equipped.index].name + '」 ' + signed(equipped.trim) + '　' + route
-    $('place').textContent =
-      world.z > 18
-        ? '临港前厅'
-        : world.z >= 14.22
-          ? '后排通廊'
-          : world.z >= 7.5
-            ? '观众席 · F 询问附近观众'
-            : world.z < -7.5
-              ? '后台 · 由两侧门返回'
-              : '舞台 · 绕过指挥台前往观众席'
+    $('place').textContent = world.voyage
+      ? '末班渡船 · ' +
+        Math.ceil((24 - world.voyage.time) / (world.voyage.returning ? 2.65 : 1)) +
+        ' 秒'
+      : world.z > 29.35
+        ? '夜渡栈桥'
+        : world.z > 18
+          ? '临港前厅'
+          : world.z >= 14.22
+            ? '后排通廊'
+            : world.z >= 7.5
+              ? '观众席 · F 询问附近观众'
+              : world.z < -7.5
+                ? '后台 · 由两侧门返回'
+                : '舞台 · 绕过指挥台前往观众席'
     $('tickets').textContent = hosts
       .map(
         (h) =>
@@ -633,7 +655,7 @@ function pulse() {
     }
   }
   if (run?.request) saveTickets()
-  room.update(world, facing(), !!run)
+  room.update(world, facing(), !!run || !!world.voices[0])
   mix(audio, world, run, facing())
 }
 let benchFrame = '',

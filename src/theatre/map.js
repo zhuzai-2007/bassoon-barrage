@@ -7,10 +7,10 @@ export function drawMap(canvas, w) {
   c.clearRect(0, 0, 300, 408)
   c.fillRect(0, 0, 300, 408)
   const X = (x) => 150 + x * 10,
-    Y = (z) => 139 + z * 8
+    Y = (z) => 115 + z * 6.3
   const rect = (x, z, a, b, col) => {
     c.fillStyle = col
-    c.fillRect(X(x), Y(z), 10 * a, 8 * b)
+    c.fillRect(X(x), Y(z), 10 * a, 6.3 * b)
   }
   const dot = (p, r, col) => {
     c.beginPath()
@@ -50,7 +50,10 @@ export function drawMap(canvas, w) {
     rect(x - 1.55, 23, 3.1, 0.6, gold)
     if (!w.tuning) label(x < 0 ? '小满' : '老秦', x, 26.2, gold)
   }
-  label('S  ↓', 0, 29, gold)
+  rect(0.25, 30, 3.5, 4, '#af7951')
+  rect(-8, 33.5, 16, 2.2, '#af7951')
+  label('夜渡栈桥', -4.3, 32.5, gold)
+  label('S  ↓', 9, 31, gold)
   label('A', -13.4, 1.5, gold)
   label('D', 13.4, 1.5, gold)
   if (w.tuning)
@@ -65,5 +68,5 @@ export function drawMap(canvas, w) {
   c.beginPath()
   c.arc(X(w.x), Y(w.z), 9 + 1.4 * Math.sin(w.time * 4), 0, Math.PI * 2)
   c.stroke()
-  label(w.tuning ? '白点是你　·　金点是热身中的乐手' : '白点是你　·　靠近柜台按 F 交谈', 0, 32)
+  label(w.tuning ? '白点是你　·　金点是热身中的乐手' : '白点是你　·　靠近柜台按 F 交谈', 0, 44)
 }

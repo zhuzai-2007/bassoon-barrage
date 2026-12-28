@@ -1,3 +1,4 @@
+import { volleyInterval } from './voyage.js'
 import { ear } from './house.js'
 import { audience } from './world.js'
 // Short noise transients and filtered surf. No sound files or score events.
@@ -25,7 +26,16 @@ export function soundscape(ctx, output = ctx.destination) {
     })
   }
   const palms = Array.from({ length: 8 }, (_, i) => burst(0.012 + i * 0.0014, 960 + i * 116, 0.23))
-  const floors = [burst(0.035, 188, 0.022), burst(0.024, 115, 0.008), burst(0.032, 360, 0.084)]
+  const floors = [
+    burst(0.035, 188, 0.022),
+    burst(0.024, 115, 0.008),
+    burst(0.032, 360, 0.084),
+    burst(0.057, 510, 0.031),
+  ]
+  const pop = burst(0.175, 235, 0.065)
+  const exhaust = burst(0.048, 122, 0.002)
+  let lastStroke = -1,
+    lastVolley = -1
   const waves = buffer(2.71, noise)
   for (const d of [-1, 1]) {
     const src = ctx.createBufferSource(),
@@ -80,9 +90,24 @@ export function soundscape(ctx, output = ctx.destination) {
         sea.gain.setTargetAtTime(level, ctx.currentTime, 0.12)
         wet = level
       }
+      const trip = w.voyage
+      const stroke = trip ? Math.floor(trip.time * 5.2) : -1
+      if (trip && !seat && !w.walk && stroke !== lastStroke)
+        play(exhaust, (playing ? 0.025 : 0.058) * (stroke % 2 ? 1 : 1.35), 0.35)
+      lastStroke = stroke
+      if (w.festival > 0) {
+        const age = w.time - w.festival - 0.09
+        const i = Math.floor(age / volleyInterval)
+        if (i >= 0 && i < 7 && lastVolley !== w.festival + i && age % volleyInterval < 0.18) {
+          const dx = (3 - i) * 2.45 - listener.x
+          const distance = Math.hypot(dx, 43.5 - listener.z)
+          play(pop, (playing ? 0.075 : 0.155) / (1 + distance * 0.082), -dx / distance)
+          lastVolley = w.festival + i
+        }
+      }
       const step = Math.floor(w.stride / Math.PI)
       if (step !== foot && w.walk) {
-        const surface = w.z < 7 ? 0 : w.z < 18 ? 1 : 2
+        const surface = w.z < 7 ? 0 : w.z < 18 ? 1 : w.z < 30 ? 2 : 3
         play(floors[surface], playing ? 0.045 : 0.136, step % 2 ? 0.16 : -0.16)
       }
       foot = step

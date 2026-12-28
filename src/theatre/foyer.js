@@ -1,3 +1,5 @@
+import { vessel } from './voyage.js'
+import { posts, lanterns } from './pier.js'
 import { batch, gold, oak, paper, velvet, ink } from './hall.js'
 import { hosts } from './requests.js'
 export function foyer(scene, software) {
@@ -65,8 +67,15 @@ export function foyer(scene, software) {
     )
   }
   // Curved transoms, piers and a low brass handrail.
-  box(night, 0, 1.06, 30, 24, 0.41, 0.25)
-  for (const y of [1.29, 1.91, 8.82]) box(gold, 0, y, 29.94, 24, 0.06, 0.11)
+  posts(put)
+  for (const [x, width] of [
+    [-6, 12],
+    [8, 8],
+  ]) {
+    box(night, x, 1.06, 30, width, 0.41, 0.25)
+    for (const y of [1.29, 1.91]) box(gold, x, y, 29.94, width, 0.06, 0.11)
+  }
+  box(gold, 0, 8.82, 29.94, 24, 0.06, 0.11)
   for (let i = -3; i <= 3; i++) {
     const x = i * 4
     box(night, x, 5, 30, 0.26, 10, 0.34)
@@ -83,7 +92,7 @@ export function foyer(scene, software) {
         0.04,
       )
     }
-    for (let j = 1; j < 8; j++) box(gold, x + j / 2, 1.57, 29.96, 0.022, 0.63, 0.023)
+    if (i !== 0) for (let j = 1; j < 8; j++) box(gold, x + j / 2, 1.57, 29.96, 0.022, 0.63, 0.023)
   }
   // The far shore sits beyond the window, with parallax as the player walks.
   box(0x101e46, 0, 6, 49, 110, 40, 0.2)
@@ -136,21 +145,23 @@ export function waterfront(scene, software) {
   return (w) => {
     begin()
     if (w.z > 9) {
-      const x = -3 + Math.sin(w.time * 0.087) * 3,
-        y = 0.08 * Math.sin(w.time * 1.5)
+      const { x, y, z } = vessel(w)
+      lanterns(w, put, x, y, z)
+      if (!w.voyage || w.voyage.time < 1.2 || w.voyage.time > 22.8)
+        put('box', gold, 2, 0.91, 35.89, 1.49, 0.132, 0.58, 0.19)
       const deck = (color, a, b, c, l, h, d, roll = 0) =>
-        put('box', color, x + a, y + b, 37 + c, l, h, d, 0, 0, roll)
+        put('box', color, x + a, y + b, z + c, l, h, d, 0, 0, roll)
       deck(velvet, 0, 0.38, 0, 6.42, 0.9, 1.95)
       deck(ink, 0, 0.9, 0, 6.94, 0.29, 2.03)
-      deck(paper, 0.34, 1.54, 0, 4.42, 1.09, 1.57)
-      deck(ink, 0.34, 2.1, 0, 4.68, 0.17, 1.78)
+      deck(paper, -0.27, 1.54, 0, 4.42, 1.09, 1.57)
+      deck(ink, -0.27, 2.1, 0, 4.68, 0.17, 1.78)
       deck(velvet, 0.88, 2.55, 0, 0.72, 0.85, 0.72, -0.18)
       deck(ink, 0.95, 2.94, 0, 0.79, 0.23, 0.8, -0.18)
       deck(gold, -1.41, 2.76, 0, 0.054, 1.42, 0.054)
       const on = w.tickets.pilot === 'claimed'
       for (let i = 0; i < 8; i++)
-        deck(on ? 0xffdf86 : 0x225575, -1.51 + i * 0.53, 1.62, -0.81, 0.38, 0.55, 0.04)
-      put('ball', on ? paper : velvet, x - 1.41, y + 3.46, 37, 0.14, 0.14, 0.14)
+        deck(on ? 0xffdf86 : 0x225575, -2.12 + i * 0.53, 1.62, -0.81, 0.38, 0.55, 0.04)
+      put('ball', on ? paper : velvet, x - 1.41, y + 3.46, z, 0.14, 0.14, 0.14)
       for (let i = -15; i <= 15; i++) {
         const a = i * 0.69,
           b = 6.4 + 0.006 * i * i

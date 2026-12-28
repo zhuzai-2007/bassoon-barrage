@@ -1,3 +1,4 @@
+import { overWater, sail, beacons } from './voyage.js'
 import { followTempo } from './conducting.js'
 import { lights, cueLights } from './lighting.js'
 import { hearBand } from './balance.js'
@@ -51,7 +52,7 @@ const walls = [
 function open(x, z, home, sharing, tuning) {
   if (tuning && stations.some((s) => distance({ x, z }, s) < clearance)) return false
   if (!sharing && Math.hypot(x - stool.x, z - stool.z) < 0.43) return false
-  if (Math.abs(x) > 11 || z < -13.2 || z > 29.35) return false
+  if (Math.abs(x) > 11 || z < -13.2 || overWater(x, z)) return false
   for (const [l, r, b, f] of walls)
     if (x > l - 0.27 && x < r + 0.27 && z > b - 0.27 && z < f + 0.27) return false
   for (const s of seats) {
@@ -74,6 +75,9 @@ export const dt = 1 / 120
 export function theatre() {
   return {
     lights: lights(),
+    voyage: null,
+    lamps: 0,
+    festival: -10,
     tuning: null,
     listen: null,
     secondKeys: Array(10).fill(0),
@@ -187,6 +191,7 @@ export function step(w, input, r = null) {
   const before = distances(w)
   w.time += dt
   let { x = 0, z = 0 } = input
+  if (w.voyage) x = z = 0
   if (input.sit && Math.hypot(w.x - solo.x, w.z - solo.z) < 1.05) w.sit = true
   if (input.sit && atStool(w)) {
     w.sharing = true
@@ -230,6 +235,7 @@ export function step(w, input, r = null) {
     w.y = approach(w.y, floor(w.z), 1.4)
   }
   w.y = approach(w.y, floor(w.z) - (w.sharing ? stool.drop * (1 - w.stand) : 0), 0.8)
+  sail(w, dt)
   w.tuck = approach(w.tuck, w.time < w.careful ? 1 : 0, 4)
   w.duck = approach(w.duck, input.duck ? 1 : 0, input.duck ? 7 : 5)
   const near =
@@ -314,6 +320,7 @@ export function step(w, input, r = null) {
   practiceTones(w)
   if (!r && !w.tuning && input.test) w.voices[input.test.voice] = input.test
   w.voices[0] = voice
+  beacons(w, dt)
   answer(w, dt)
   for (let i = 1; i < seats.length; i++) {
     const n = w.voices[i]
