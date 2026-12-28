@@ -86,3 +86,9 @@ const valves = [
   7, 5, 6, 3, 1, 2, 0, 7, 5, 6, 3, 1, 2, 0, 6, 3, 1, 2, 0, 3, 1, 2, 0, 1, 2, 0, 6, 3, 1, 2, 0,
 ]
 export const trumpetValves = (m) => valves[m + 2 - 54] ?? 0
+
+export function deskName(s) {
+  const name = tests[s.instrument][0].replace(' *', '')
+  if (s.name === 'percussion') return name
+  return name + (seats.some((p) => p.name === s.name && p.part) ? ' ' + (s.part + 1) : '')
+}

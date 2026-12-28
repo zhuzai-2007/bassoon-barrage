@@ -1,7 +1,8 @@
+import { changePlan, editDesks } from './desks.js'
 import { dynamics } from './technique.js'
 import { soundscape } from './soundscape.js'
 import { hosts, nearby, restoreTickets, talk } from './requests.js'
-import { auditions } from './seating.js'
+import { auditions, byVoice } from './seating.js'
 import { drawMap } from './map.js'
 import { atBench, restore, reeds } from './reeds.js'
 import { dt, theatre, step, interact, blocked, atStool } from './world.js'
@@ -43,6 +44,25 @@ function clear() {
   held.length = 0
   room?.quiet()
   audio?.silence()
+}
+const parts = /** @type {HTMLDialogElement} */ ($('parts'))
+const tideIndex = repertoire.findIndex((s) => s.band)
+const editor = editDesks(parts, repertoire[tideIndex], () => {
+  options.selectedIndex = tideIndex
+})
+parts.onclose = () => {
+  clear()
+  canvas.focus()
+}
+$('lineup').onclick = () => {
+  if (!audio || paused) return
+  if (run) {
+    changePlan(run)
+    canvas.focus()
+    return
+  }
+  clear()
+  editor.open()
 }
 const request = /** @type {HTMLDialogElement} */ ($('request'))
 const ticketSlot = 'bb.theatre.tickets.v1'
@@ -189,7 +209,7 @@ $('level').onclick = () => {
 $('shot').onclick = () => switchView(shot === 5 ? 0 : (shot + 1) % views.length)
 window.onkeydown = (e) => {
   if (!audio || e.target instanceof HTMLSelectElement || e.metaKey || e.altKey || e.ctrlKey) return
-  if (request.open) return
+  if (request.open || parts.open) return
   const code = e.code
   if (bench.open) {
     const pitch = keyPitch(code, e.shiftKey)
@@ -202,6 +222,7 @@ window.onkeydown = (e) => {
   }
   if (paused || e.repeat) return
   if (code === 'Space') e.preventDefault()
+  if (code === 'Digit8') return $('lineup').click()
   if (code === 'KeyH') $('air').click()
   if (code === 'KeyY') $('level').click()
   if (code === 'KeyU') $('detail').click()
@@ -282,7 +303,7 @@ $('rehearsal').onclick = () => {
     return
   }
   clear()
-  run = rehearsal(repertoire[+options.value])
+  run = rehearsal(repertoire[+options.value], editor.saved)
   run.startElbows = world.elbows
   run.breaks = world.breath.breaks
   last = ctx.currentTime
@@ -292,7 +313,7 @@ $('rehearsal').onclick = () => {
   $('review').hidden = true
   $('rehearsal').textContent = '结束排练'
   $('help').textContent = run.score.band
-    ? 'Q 木管　R 铜管　T 全团　G 收音　·　选全团，前一拍半累计吹准 0.8 秒带入打击乐'
+    ? '8 切组　Q 木管　R 铜管　T 组内全体　G 收音　·　选 T，前一拍半吹准 0.8 秒带入打击乐'
     : (run.score.interactive
         ? 'Q 木管　R 铜管　T 全体　G 收音　·　第二拍过半前选择'
         : '长号与巴松二重奏') + '　·　⇧ 升八度　·　休止松键'
@@ -302,6 +323,15 @@ $('rehearsal').onclick = () => {
 }
 function panel() {
   const air = world.breath
+  $('lineup').hidden = !!run && !run.score.band
+  const plan = run?.nextPlan || 0
+  const count = editor.saved[plan].filter(Boolean).length
+  $('lineup').textContent = run?.score.band
+    ? '编制 ' + (plan ? 'B' : 'A') + ' · ' + count + '席 ⇄ 8'
+    : '潮线分排 · 8'
+  if (run?.score.band && run.locked && run.nextPlan !== run.plan)
+    $('lineup').textContent = '下轮 ' + (plan ? 'B' : 'A') + ' · ' + count + '席 ⇄ 8'
+  canvas.dataset.plan = run?.score.band ? String(run.locked ? run.plan : run.nextPlan) : ''
   $('air').textContent = breath ? '换气开 · H' : '换气关 · H'
   $('air').toggleAttribute('disabled', !!run)
   $('air').setAttribute('aria-pressed', String(breath))
@@ -457,10 +487,18 @@ function panel() {
           ? run.drums && answer
             ? '打击乐就绪'
             : ''
-          : '打击乐 ' + Math.min(100, Math.floor(duration * 125)) + '%'
+          : !run.lineups[run.nextPlan].some((on, i) => on && byVoice[i].section === 4)
+            ? ''
+            : '打击乐 ' + Math.min(100, Math.floor(duration * 125)) + '%'
         : ''
     $('roster').textContent =
-      ['雾中', '离岸', '逆流', '潮顶'][Math.floor(first / 16)] + '　' + count + ' 席发声　' + cue
+      ((run.locked ? run.plan : run.nextPlan) ? 'B' : 'A') +
+      ' · ' +
+      ['雾中', '离岸', '逆流', '潮顶'][Math.floor(first / 16)] +
+      '　' +
+      count +
+      ' 席发声　' +
+      cue
   }
   $('cue').textContent = !score.interactive
     ? '巴松分谱'
@@ -469,7 +507,11 @@ function panel() {
       : !locked
         ? (duration >= 0.18 ? '指挥已听见' : '巴松领奏') + ' · ' + groups[choice]
         : answer
-          ? groups[answer] +
+          ? (score.band
+              ? ['', '木管', '铜管', '管乐', '打击乐', '木管与打击乐', '铜管与打击乐', '合奏'][
+                  run.sections
+                ]
+              : groups[answer]) +
             (run.answered ? '应答中' : '准备进入') +
             ' ' +
             (run.reply < 0.73 ? 'p' : run.reply > 1.19 ? 'f' : 'mf') +
@@ -477,7 +519,9 @@ function panel() {
             groups[choice]
           : duration < 0.18
             ? '乐团等待下一句'
-            : '独奏 · 下轮 ' + groups[choice]
+            : score.band && choice
+              ? '此组本节休止'
+              : '独奏 · 下轮 ' + groups[choice]
 }
 // Musical transport is independent of render requests. Never queue stale world snapshots.
 function pulse() {

@@ -1,3 +1,4 @@
+import { plans } from './desks.js'
 import { byVoice } from './seating.js'
 import { tide } from './band.js'
 import { songs, positions, label } from '../../public/score.js'
@@ -98,9 +99,13 @@ for (const score of repertoire) {
       note.slide = (last - 1) / 6
     }
 }
-export function rehearsal(score) {
+export function rehearsal(score, lineups = plans()) {
   return {
     score,
+    lineups,
+    plan: 0,
+    nextPlan: 0,
+    drumSounded: false,
     barsOfMusic: Array.from({ length: Math.ceil(score.beats / 4) }, (_, i) =>
       score.notes.filter((n) => n.at < 4 * i + 4.6 && n.end > 4 * i),
     ),
@@ -108,6 +113,9 @@ export function rehearsal(score) {
     bar: -1,
     choice: 3,
     answer: 0,
+    sections: 0,
+    cueAngle: 0,
+    responders: [],
     held: 0,
     energy: 0,
     reply: 1,
@@ -128,7 +136,13 @@ export function rehearsal(score) {
 }
 export function choose(r, choice) {
   r.choice = choice
-  if (!choice) r.answer = 0
+  if (!choice) {
+    r.answer = 0
+    r.sections = 0
+    r.cueAngle = 0
+    r.responders = []
+    r.drums = false
+  }
 }
 export function perform(r, dt, pitch, visible = true, intensity = 1) {
   const { score, beat } = r,
@@ -137,12 +151,16 @@ export function perform(r, dt, pitch, visible = true, intensity = 1) {
     Object.assign(r, {
       bar,
       answer: 0,
+      sections: 0,
+      cueAngle: 0,
+      responders: [],
       held: 0,
       energy: 0,
       reply: 1,
       locked: false,
       answered: false,
       drums: false,
+      drumSounded: false,
     })
   }
   const notes = r.barsOfMusic[Math.max(0, bar)] || []
@@ -165,9 +183,29 @@ export function perform(r, dt, pitch, visible = true, intensity = 1) {
     if (score.interactive && !r.locked) {
       if (beat - bar * 4 >= 1.5) {
         r.locked = true
+        r.plan = r.nextPlan
         r.answer = r.held >= 0.18 ? r.choice : 0
         if (r.answer) r.reply = Math.sqrt(r.energy / r.held)
-        r.drums = score.band && r.answer === 3 && r.held >= 0.8
+        if (r.answer) {
+          // One vote per desk, regardless of how many notes it plays. The
+          // conductor looks towards the average bearing of responding players.
+          let horizontal = 0,
+            forward = 0
+          for (const n of notes) {
+            if (!n.voice || n.at >= 4 * (bar + 1) || r.responders[n.voice]) continue
+            if (score.band && !r.lineups[r.plan][n.voice]) continue
+            const { section, x, z } = byVoice[n.voice]
+            if (section === 4 ? r.answer !== 3 || r.held < 0.8 : !(section & r.answer)) continue
+            r.responders[n.voice] = true
+            r.sections |= section
+            const distance = Math.hypot(x, 6.2 - z)
+            horizontal -= x / distance
+            forward += (6.2 - z) / distance
+          }
+          r.cueAngle = Math.atan2(horizontal, forward)
+          r.drums = !!(r.sections & 4)
+          if (!r.sections) r.answer = 0
+        }
       } else if (visible && outcome === 'right') {
         r.held += dt
         r.energy += intensity * intensity * dt
@@ -178,17 +216,17 @@ export function perform(r, dt, pitch, visible = true, intensity = 1) {
   r.prepare = []
   for (const n of notes) {
     if (!n.voice || n.end <= beat || n.at - beat > (0.35 * score.bpm) / 60) continue
-    if (score.interactive) {
-      const section = byVoice[n.voice].section
-      if (section === 4 ? !r.drums || !r.answer : !(r.answer & section)) continue
-    }
+    if (score.interactive && !r.responders[n.voice]) continue
     if (n.at <= beat) r.voices[n.voice] = n
     else r.prepare[n.voice] = n
   }
   if (score.interactive && !r.answered && r.voices.some(Boolean)) {
     r.answered = true
     r.entries++
-    if (r.drums) r.drumEntries++
+  }
+  if (r.drums && !r.drumSounded && r.voices.some((n, i) => n && byVoice[i].section === 4)) {
+    r.drumSounded = true
+    r.drumEntries++
   }
   r.beat += (dt * score.bpm) / 60
 }

@@ -90,6 +90,7 @@ export function theatre() {
     careful: 0,
     beat: 0,
     signal: 0,
+    cueAngle: 0,
     gesture: 1,
     applause: 0,
     voices: [],
@@ -277,7 +278,8 @@ export function step(w, input, r = null) {
   if (r && r.beat >= r.score.beats && r.right > 0) w.applause = w.time + 3.4
   if (r && r.beat < 0) w.applause = 0
   w.beat = r ? r.beat + 4 : w.beat + dt * 1.6
-  w.signal = r?.answer || 0
+  w.signal = r?.sections || 0
+  w.cueAngle = r?.cueAngle || 0
   w.gesture = approach(w.gesture, r?.answer ? r.reply : 1, 2.5)
   const oldVoices = w.voices
   w.voices = r ? [...r.voices] : []

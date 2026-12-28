@@ -379,7 +379,112 @@
     body:has(footer:not([hidden]), aside:not([hidden]), .harbour) #msg {
       top: 86px;
     }
-    @media (max-width: 1050px) {
+    #parts {
+      width: min(1040px, 96vw);
+      max-height: 94vh;
+      margin: auto;
+      padding: clamp(14px, 2vw, 28px);
+      background: radial-gradient(ellipse at 50% 60%, #283b40, #111b27 80%);
+      border-color: #ba9862;
+    }
+    #parts::backdrop {
+      background: #0a0d17ba;
+    }
+    #parts h2 {
+      margin: 0.15em 0;
+    }
+    #parts nav,
+    #parts menu {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    #parts nav {
+      margin-top: 12px;
+    }
+    #parts button {
+      font-size: 14px;
+      background: #192631;
+      border-color: #8e938b;
+    }
+    #parts button:hover,
+    #parts button:focus-visible {
+      outline: 2px solid ivory;
+      outline-offset: 1px;
+    }
+    #parts button[aria-pressed='true'],
+    #parts .go {
+      background: #f3d69b;
+      color: #151d26;
+      border-color: #f3d69b;
+    }
+    #parts #totals {
+      margin-left: auto;
+      color: #c4dcdd;
+    }
+    #seats {
+      overflow: auto;
+      padding: 16px 3px 10px;
+      margin: 12px 0 4px;
+      border-block: 1px solid #d2b27160;
+    }
+    #seats div {
+      display: flex;
+      gap: 5px;
+      justify-content: center;
+      min-width: 740px;
+      margin: 5px 0;
+    }
+    #parts #seats button {
+      width: 7.8%;
+      padding: 6px 1px;
+      min-height: 46px;
+      font-size: 13px;
+      line-height: 1.17;
+      letter-spacing: 0.4px;
+      border-radius: 12px 12px 4px 4px;
+      box-shadow: inset 0 -4px #0002;
+    }
+    #parts #seats [aria-pressed='false'] {
+      color: #89959e;
+      border-color: #60707a88;
+      background: #101e29;
+    }
+    #parts #seats [data-family='1'][aria-pressed='true'] {
+      background: #8fd6c5;
+      border-color: #8fd6c5;
+    }
+    #parts #seats [data-family='4'][aria-pressed='true'] {
+      background: #e4a699;
+      border-color: #e4a699;
+      width: 14%;
+    }
+    #parts #seats [data-family='4'] {
+      width: 14%;
+    }
+    #parts #seats [data-voice='0'] {
+      background: ivory;
+      opacity: 1;
+    }
+    #parts #entry {
+      display: block;
+      text-align: center;
+      color: #ffdeaa;
+    }
+    #parts p {
+      color: #c2ced3;
+      font-size: 14px;
+      margin: 0.5em 0;
+    }
+    #parts menu {
+      margin-top: 10px;
+    }
+    #parts menu small {
+      flex: 1;
+      text-align: center;
+    }
+    @media (max-width: 1130px) {
       body:has(footer:not([hidden]), aside:not([hidden]), .harbour) #controls {
         top: 80px;
       }
@@ -396,6 +501,7 @@
     ><button id="shot">跟随 · O</button>
   </header>
   <div id="controls">
+    <button id="lineup">潮线分排 · 8</button>
     <button id="detail">巴松特写 · U</button>
     <button id="air" title="排练前切换。吹奏会消耗气息，松开音键吸气。">换气关 · H</button>
     <button id="level" title="弱、中强、强。力度越强，耗气越快。">力度 mf · Y</button>
@@ -434,6 +540,27 @@
     ><button id="dismiss">收起</button>
   </aside>
   <div id="msg"></div>
+  <dialog id="parts" aria-labelledby="partsTitle">
+    <small>港湾管乐团　 /　 排练总谱</small>
+    <h2 id="partsTitle">潮线 · 分排</h2>
+    <p>从指挥台望向舞台。亮色席位参与应答，暗色席位休息。首席巴松由你领奏。</p>
+    <nav aria-label="两套编制">
+      <button id="planA">编制 A</button><button id="planB">编制 B</button
+      ><small id="totals"></small>
+    </nav>
+    <nav aria-label="快捷选席">
+      <button data-preset="full">全团</button><button data-preset="pair">双巴松</button>
+      <button data-preset="winds">木管</button><button data-preset="brass">铜管</button>
+      <button data-preset="drums">打击乐</button><button data-preset="solo">仅领奏</button>
+    </nav>
+    <div id="seats"></div>
+    <small id="entry"></small>
+    <menu>
+      <button id="abandon">取消 · Esc</button
+      ><small>从 A 起奏。演奏时按 8 切组，第二拍过半锁定本轮。</small
+      ><button id="confirmDesks" class="go">应用并选《潮线》</button>
+    </menu>
+  </dialog>
   <dialog id="request" aria-labelledby="title">
     <small id="who"></small>
     <h2 id="title"></h2>

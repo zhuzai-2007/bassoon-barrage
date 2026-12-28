@@ -164,11 +164,11 @@ export function renderer(canvas, backend = 'auto') {
     ).applyAxisAngle(axis, -0.78)
     c.limbs[0](hand.toArray(), 0.88)
     const lift = w.signal ? Math.min(1, Math.max(0, (beat - 1.5) * 3), (4 - beat) * 3) : 0
-    const glance = w.signal === 1 ? 0.26 : w.signal === 2 ? -0.24 : 0
+    const glance = T.MathUtils.clamp(w.cueAngle, -1.04, 1.04)
     c.head.rotation.set(0.08 + 0.04 * Math.cos(beat * Math.PI * 2), -0.78 + lift * glance, 0)
     const cue = new V(
-      0.38 + glance * lift,
-      0.57 + lift * amplitude * (w.signal === 3 ? 0.58 : 0.35),
+      0.38 + 0.33 * Math.sin(glance) * lift,
+      0.57 + lift * amplitude * (w.signal >= 3 ? 0.58 : 0.35),
       0.36 + 0.21 * lift,
     ).applyAxisAngle(axis, -0.78)
     c.limbs[1](cue.toArray(), 0.88)
