@@ -1,3 +1,4 @@
+import { listener, feedback } from './listeners.js'
 import { voiceFor } from './reeds.js'
 import { perform, names } from './music.js'
 const clamp = (n, a, b) => Math.max(a, Math.min(n, b))
@@ -41,6 +42,10 @@ export const seats = rows.flatMap((row, j) =>
 )
 export const solo = seats.find((s) => s.voice === 0),
   brass = seats.find((s) => s.voice === 6)
+// Pull-up stool in the gap between the trumpet and trombone desks.
+export const stool = { x: brass.x - 0.68, z: brass.z + 0.71, drop: 0.17 }
+export const atStool = (w) =>
+  Math.hypot(w.x - stool.x, w.z - stool.z) < 0.96 && w.z > stool.z - 0.12
 export const deskX = (s) => s.x - (s === solo ? 0.52 : 0)
 export const audience = Array.from({ length: 96 }, (_, i) => ({
   x: ((i % 16) - 7.5) * 0.75 + (i % 16 < 8 ? -0.5 : 0.5),
@@ -58,7 +63,8 @@ const walls = [
   [-6.5, -0.52, 8.57, 14.11],
   [0.52, 6.5, 8.57, 14.11],
 ]
-function open(x, z, home) {
+function open(x, z, home, sharing) {
+  if (!sharing && Math.hypot(x - stool.x, z - stool.z) < 0.43) return false
   if (Math.abs(x) > 11 || z < -13.2 || z > 17.15) return false
   for (const [l, r, b, f] of walls)
     if (x > l - 0.27 && x < r + 0.27 && z > b - 0.27 && z < f + 0.27) return false
@@ -85,6 +91,10 @@ export function theatre() {
     y: 0,
     home: true,
     sit: false,
+    sharing: false,
+    tuck: 0,
+    warn: false,
+    unsafeRise: false,
     stand: 0,
     yaw: 0,
     duck: 0,
@@ -102,7 +112,7 @@ export function theatre() {
     voices: [],
     lifts: Array(8).fill(0),
     wait: Array(8).fill(0),
-    people: audience.map(() => ({ hit: '', quality: 0, heard: 0, attention: 0, reaction: 0 })),
+    people: audience.map((_, i) => listener(i)),
     message: '',
     until: 0,
   }
@@ -116,7 +126,12 @@ export function interact(w) {
     if (Math.hypot(brass.x - w.x, brass.z - w.z) > 2.4 || blocked(w, brass))
       return say(w, '靠近长号手，再商量留出空间。')
     w.careful = w.time + 25
-    return say(w, '长号手　「我会收着点。你也看着我的右肘。」')
+    return say(
+      w,
+      w.elbows
+        ? '长号手　「对不起，第七把位没给你留座。我把肘收回来。」'
+        : '长号手　「我把右肘收好。咱俩先合一段。」',
+    )
   }
   let closest = -1,
     d = 1.36
@@ -130,21 +145,7 @@ export function interact(w) {
   if (closest < 0) return say(w, '靠近观众的前方或侧面。')
   const a = w.people[closest]
   a.attention = w.time + 3
-  const line =
-    a.hit === 'elbow'
-      ? '长号手的右肘也有独奏？'
-      : a.hit
-        ? '刚才那一下，我跟着你一起低头了。'
-        : a.heard > 0.2
-          ? a.quality / a.heard > 0.65
-            ? '巴松的音高很稳，我听得很清楚。'
-            : '巴松有几个音还可以再对一遍。'
-          : [
-              '您给巴松也买了一张票吗？',
-              '我想听听木管怎么接您的下一句。',
-              '这里能看清指挥的左手。',
-            ][closest % 3]
-  say(w, 1 + Math.floor(closest / 16) + ' 排 ' + (1 + (closest % 16)) + ' 座　「' + line + '」')
+  say(w, 1 + Math.floor(closest / 16) + ' 排 ' + (1 + (closest % 16)) + ' 座　' + feedback(a))
 }
 export function head(w) {
   const a = w.duck,
@@ -156,22 +157,26 @@ export function head(w) {
     w.z + (0.24 * c - 0.55 * s) * a,
   ]
 }
-export function arm(slide) {
+export function elbowLocal(slide, tuck = 0) {
   const x = 0.542 + 1.134 * slide
   return [
-    brass.x - 0.38,
-    0.78 + (1.011 + 0.661) / 2 - Math.max(0.04, 0.345 - 0.18 * x),
-    brass.z + (x - 0.22) * 0.46 - 0.1,
+    (x - 0.22) * 0.46 - 0.1,
+    (1.011 + 0.661) / 2 - Math.max(0.04, 0.345 - 0.18 * x) - 0.055 * tuck,
+    0.38 - 0.145 * tuck,
   ]
 }
-function distances(w) {
+export function arm(slide, tuck = 0) {
+  const [x, y, z] = elbowLocal(slide, tuck)
+  return [brass.x - z, 0.78 + y, brass.z + x]
+}
+function distances(w, slide = w.slide) {
   const [x, y, z] = head(w),
-    e = arm(w.slide)
+    e = arm(slide, w.tuck)
   return [
     Math.hypot(
       x - brass.x + 0.215,
       y - 1.791,
-      z - clamp(z, brass.z + 0.507, brass.z + 1.608 + 1.134 * w.slide),
+      z - clamp(z, brass.z + 0.507, brass.z + 1.608 + 1.134 * slide),
     ) - 0.38,
     Math.hypot(x - e[0], y - e[1], z - e[2]) - 0.45,
   ]
@@ -182,19 +187,24 @@ export function step(w, input, r = null) {
   w.time += dt
   let { x = 0, z = 0 } = input
   if (input.sit && Math.hypot(w.x - solo.x, w.z - solo.z) < 1.05) w.sit = true
+  if (input.sit && atStool(w)) {
+    w.sharing = true
+    w.sit = true
+  }
   if (x || z) {
     w.sit = false
     w.stand = approach(w.stand, 1, 2.4)
   }
   if (w.sit) {
-    w.home = true
-    x = solo.x - w.x
-    z = solo.z - w.z
+    const seat = w.sharing ? stool : solo
+    w.home = !w.sharing
+    x = seat.x - w.x
+    z = seat.z - w.z
     if (Math.hypot(x, z) < 0.025) {
-      w.x = solo.x
-      w.z = solo.z
+      w.x = seat.x
+      w.z = seat.z
       x = z = 0
-      w.yaw = 0
+      w.yaw = w.sharing ? -1.22 : 0
       w.stand = approach(w.stand, 0, 2.4)
     }
   }
@@ -205,19 +215,21 @@ export function step(w, input, r = null) {
     w.yaw += clamp(Math.atan2(Math.sin(delta), Math.cos(delta)), -0.067, 0.067)
     const dx = (x / len) * dt * 2.4,
       dz = (z / len) * dt * 2.4
-    if (open(w.x + dx, w.z, w.home)) {
+    if (open(w.x + dx, w.z, w.home, w.sharing)) {
       w.x += dx
       w.walk = !!dx
     }
-    if (open(w.x, w.z + dz, w.home)) {
+    if (open(w.x, w.z + dz, w.home, w.sharing)) {
       w.z += dz
       w.walk ||= !!dz
     }
     if (w.walk) w.stride += dt * 9.6
     if (Math.hypot(w.x - solo.x, w.z - solo.z) > 1) w.home = false
+    if (!w.sit && w.sharing && Math.hypot(w.x - stool.x, w.z - stool.z) > 0.47) w.sharing = false
     w.y = approach(w.y, floor(w.z), 1.4)
   }
-  w.y = approach(w.y, floor(w.z), 0.8)
+  w.y = approach(w.y, floor(w.z) - (w.sharing ? stool.drop * (1 - w.stand) : 0), 0.8)
+  w.tuck = approach(w.tuck, w.time < w.careful ? 1 : 0, 4)
   w.duck = approach(w.duck, input.duck ? 1 : 0, input.duck ? 7 : 5)
   const near =
     Math.abs(w.x - brass.x + 0.215) < (w.careful > w.time ? 1.55 : 0.49) &&
@@ -228,9 +240,17 @@ export function step(w, input, r = null) {
     : near
       ? 0
       : 0.46 + 0.44 * Math.sin(w.time * 1.6)
-  w.slide = approach(w.slide, target, 0.8)
+  const previous = w.slide
+  w.slide = approach(w.slide, target, r ? 1.7 : 0.8)
   w.shock = Math.max(0, w.shock - dt)
   const after = distances(w)
+  // Extrapolate current motion only. Never inspect a future note for a warning.
+  const speed = (w.slide - previous) / dt
+  w.warn =
+    speed > 0 &&
+    !w.touch[1] &&
+    distances(w.duck ? { ...w, duck: 0 } : w, Math.min(1, w.slide + 0.28 * speed))[1] <= 0
+  w.unsafeRise = w.duck > 0 && w.sharing && distances({ ...w, duck: 0 })[1] <= 0
   for (let i = 0; i < 2; i++) {
     if (after[i] <= 0 && !w.touch[i]) {
       const impact = (before[i] - after[i]) / dt > 0.6
@@ -241,7 +261,8 @@ export function step(w, input, r = null) {
       audience.forEach((p, j) => {
         if (p.z > w.z && Math.abs(p.x - w.x) < 5 * (p.z - w.z) && !blocked(w, p)) {
           w.people[j].hit = i ? 'elbow' : 'rail'
-          w.people[j].reaction = w.time + 1.4
+          w.people[j].witnessed = w.time + 0.09 + 0.035 * (j % 6) + 0.012 * (p.z - w.z)
+          w.people[j].reaction = 0
         }
       })
     }

@@ -358,10 +358,10 @@ function musician(scene, r, x, z, seated = true) {
       b = rod(sleeve, outfit, [0, 0, 0], [0, 1, 0], 0.093)
     const elbow = ball(sleeve, outfit, 0, 0, 0, 0.11, 0.11, 0.11)
     const cuff = rod(sleeve, ivory, [0, 0, 0], [0, 1, 0], 0.092)
-    limbs.push((pt, stand, dip = 0, stride = 0, support = null) => {
+    limbs.push((pt, stand, dip = 0, stride = 0, support = null, elbowPosition = null) => {
       const side = r === 2 ? -1 : 1
       const shoulder = [d * 0.22 + 0.42 * dip, 0.661 - 0.38 * dip, -d * 0.23 * side]
-      const mid = [
+      const mid = elbowPosition ?? [
         (pt[0] + shoulder[0]) * 0.46 - 0.1 * side,
         (pt[1] + shoulder[1]) * 0.5 - Math.max(0.04, 0.345 - 0.18 * Math.abs(pt[0])),
         -d * 0.38 * side + 0.29 * pt[2] * dip,

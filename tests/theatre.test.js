@@ -154,3 +154,70 @@ test('chair to workbench and back through the wing', () => {
   assert.equal(w.stand, 0)
   assert.equal(w.z, 3.2)
 })
+
+test('shared stool: a played sixth position reaches the head, dipping or making room prevents it', () => {
+  for (const mode of ['stay', 'ask', 'duck', 'early']) {
+    const w = theatre(),
+      r = rehearsal(repertoire[1])
+    function walk(x, z, goal) {
+      for (let i = 0; i < 900; i++) {
+        if (Math.abs((x ? w.x : w.z) - goal) < 0.02) return
+        step(w, { x, z })
+      }
+      assert.fail('blocked ' + w.x + ',' + w.z)
+    }
+    walk(0, 1, 4.9)
+    walk(1, 0, 10.4)
+    walk(0, -1, 0.18)
+    walk(-1, 0, 3.68)
+    for (let i = 0; i < 130; i++) step(w, { sit: i === 0 })
+    assert.ok(w.sharing && w.sit && !w.stand)
+    if (mode === 'ask') interact(w)
+    let hold = 0,
+      warned = false,
+      cut = false,
+      unsafe = false
+    while (r.beat < 10) {
+      if (w.warn) warned = true
+      if (w.unsafeRise) unsafe = true
+      if (mode === 'duck' && (w.warn || w.unsafeRise)) hold = 6
+      if (mode === 'early' && w.warn) hold = 100
+      step(w, { pitch: 50, id: 1, duck: hold-- > 0 }, r)
+      if (w.shock > 0 && !w.voices[0]) cut = true
+    }
+    const hit = mode === 'stay' || mode === 'early'
+    assert.equal(w.elbows, Number(hit))
+    assert.equal(w.hits, 0)
+    assert.equal(cut, hit)
+    assert.equal(warned, mode !== 'ask')
+    assert.equal(unsafe, mode === 'duck' || mode === 'early')
+    assert.equal(w.people[0].hit, hit ? 'elbow' : '')
+    walk(0, 1, 0.18)
+    walk(1, 0, 10.4)
+    assert.equal(w.sharing, false)
+    walk(0, 1, 4.9)
+    walk(-1, 0, 0)
+    walk(0, -1, 4)
+    for (let i = 0; i < 140; i++) step(w, { sit: i === 0 })
+    assert.equal(w.stand, 0)
+    assert.equal(w.y, 0)
+    assert.equal(w.z, 3.2)
+  }
+})
+
+import { feedback, listener, startle } from '../src/theatre/listeners.js'
+test('witnesses keep individual responses and only react after the visual delay', () => {
+  const guests = Array.from({ length: 4 }, (_, i) => listener(i))
+  for (const a of guests) {
+    assert.equal(startle(a, 0), 0)
+    a.heard = a.quality = 1
+    const before = feedback(a)
+    a.hit = 'elbow'
+    a.witnessed = 2.1
+    assert.notEqual(feedback(a), before)
+    assert.equal(startle(a, 2), 0)
+    assert.ok(startle(a, 2.56) > 0.9)
+    assert.equal(startle(a, 3.5), 0)
+  }
+  assert.equal(new Set(guests.map(feedback)).size, 4)
+})

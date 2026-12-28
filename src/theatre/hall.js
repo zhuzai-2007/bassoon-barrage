@@ -1,6 +1,6 @@
 import { staticScene } from './visibility.js'
 import * as T from 'three'
-import { seats, audience, deskX } from './world.js'
+import { seats, audience, deskX, stool } from './world.js'
 import { halo } from '../../public/stage.js'
 const unit = new T.Vector3(0, 1, 0),
   v = new T.Vector3(),
@@ -205,6 +205,18 @@ export function hall(scene, software) {
     ball(velvet, x, y + 0.91, z + 0.25, 0.33, 0.51, 0.11)
     for (const d of [-1, 1]) box(oak, x + d * 0.32, y + 0.62, z, 0.065, 0.11, 0.62)
   }
+  const top = 0.49 - stool.drop
+  shadow(stool.x, 0, stool.z, 1.2, 1.2)
+  put('rod', gold, stool.x, top - 0.055, stool.z, 0.287, 0.04, 0.287)
+  put('rod', 0x287d71, stool.x, top, stool.z, 0.29, 0.09, 0.29)
+  for (const d of [-1, 1])
+    for (const k of [-1, 1])
+      line(
+        ink,
+        [stool.x + 0.18 * d, 0, stool.z + 0.18 * k],
+        [stool.x - 0.13 * d, top, stool.z + 0.15 * k],
+        0.026,
+      )
   for (const seat of seats) {
     const { x, z, name } = seat
     shadow(x, 0, z, 1.85, 1.8)

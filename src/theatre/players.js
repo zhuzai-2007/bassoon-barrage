@@ -1,3 +1,4 @@
+import { startle } from './listeners.js'
 import { audience, seats } from './world.js'
 import { batch, ink, velvet, gold, paper, oak } from './hall.js'
 const hair = [0x291923, 0x573231, 0x18172b, 0x927774, 0xb88752, 0x3e2425]
@@ -45,14 +46,19 @@ export function cast(scene, software) {
         put('ball', col, ...at(a, b, d), l * scale, k * scale, r * scale, 0, angle, roll)
       const join = (col, a, b, r) => line(col, at(...a), at(...b), r * scale)
       const state = w.people[i],
-        watch = spectator && state.attention > w.time
+        surprise = spectator ? startle(state, w.time) : 0,
+        watch = spectator && (state.attention > w.time || surprise > 0)
       const turn = watch
         ? Math.max(-1.17, Math.min(1.17, Math.atan2(x - w.x, z - w.z)))
         : 0.08 * Math.sin(w.time + i)
       const percussion = name === 'percussion',
         hip = percussion ? 0.99 : spectator ? 0.72 : 0.6
       const neck = hip + 0.71 * h,
-        cy = neck + 0.29 + (spectator && state.reaction > w.time ? 0.05 * Math.sin(w.time * 13) : 0)
+        cy =
+          neck +
+          0.29 +
+          (state?.kind === 2 ? -0.13 : 0.045) * surprise +
+          (spectator && state.reaction > w.time ? 0.05 * Math.sin(w.time * 13) : 0)
       const face = (col, a, b, d, l, k, r) =>
         put(
           'ball',
@@ -83,7 +89,7 @@ export function cast(scene, software) {
         return
       }
       const blink = (w.time + i * 0.47) % 4.3 < 0.12 ? 0.14 : 1
-      face(0x762f32, 0, -0.148, 0.257, 0.057, 0.018, 0.02)
+      face(0x762f32, 0, -0.148, 0.257, 0.057, 0.018 + 0.038 * surprise, 0.02)
       face(c, 0, -0.065, 0.28, 0.043, 0.043, 0.044)
       for (const d of [-1, 1]) {
         face(c, d * 0.299, -0.04, 0, 0.064, 0.081, 0.06)
@@ -117,7 +123,17 @@ export function cast(scene, software) {
         [-0.16, hip + 0.14, 0.33],
       ]
       if (spectator) {
-        if (state.heard > 0.3 && state.quality / state.heard > 0.7 && state.reaction > w.time) {
+        if (surprise > 0) {
+          if (state.kind === 0 || state.kind === 3)
+            hands[0] = [0.12, hip + 0.14 + 0.75 * surprise, 0.37]
+          else
+            for (let j = 0; j < 2; j++)
+              hands[j] = [(j ? -1 : 1) * 0.28, hip + 0.14 + 0.88 * surprise, 0.29]
+        } else if (
+          state.heard > 0.3 &&
+          state.quality / state.heard > 0.7 &&
+          state.reaction > w.time
+        ) {
           const spread = 0.056 + 0.12 * Math.abs(Math.sin(w.time * 10 + i))
           hands[0] = [spread, neck - 0.21, 0.36]
           hands[1] = [-spread, neck - 0.21, 0.36]

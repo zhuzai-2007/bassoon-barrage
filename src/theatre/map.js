@@ -1,0 +1,55 @@
+import { seats, audience, solo, brass, stool } from './world.js'
+export function drawMap(canvas, w) {
+  const c = canvas.getContext('2d')
+  c.setTransform(2, 0, 0, 2, 0, 0)
+  c.fillStyle = '#1a131fee'
+  c.clearRect(0, 0, 300, 408)
+  c.fillRect(0, 0, 300, 408)
+  const X = (x) => 150 + x * 10,
+    Y = (z) => 178 + z * 10
+  const rect = (x, z, a, b, col) => {
+    c.fillStyle = col
+    c.fillRect(X(x), Y(z), 10 * a, 10 * b)
+  }
+  const dot = (p, r, col) => {
+    c.beginPath()
+    c.arc(X(p.x), Y(p.z), r, 0, 2 * Math.PI)
+    c.fillStyle = col
+    c.fill()
+  }
+  const gold = '#f1c980',
+    green = '#6ae7c8',
+    paper = '#ffefd0'
+  const label = (txt, x, z, col = paper) => {
+    c.fillStyle = col
+    c.font = '12px system-ui'
+    c.textAlign = 'center'
+    c.fillText(txt, X(x), Y(z))
+  }
+  rect(-12, -14, 24, 32, '#53313c')
+  rect(-12, -7, 24, 14.5, '#704436')
+  rect(-9.6, -7.5, 19.2, 0.5, '#271d29')
+  rect(-8.6, -12.15, 3.2, 0.9, gold)
+  rect(4.7, -14, 4.7, 0.8, '#34232d')
+  rect(-1.05, 5.4, 2.1, 1.5, '#332029')
+  for (const p of seats) dot(p, 4, p === solo ? green : p === brass ? gold : '#35262e')
+  for (const p of audience) dot(p, 3, '#af6668')
+  for (const x of [-12, 8.7]) rect(x, 6.3, 3.3, 1.1, '#301c28')
+  dot(stool, 4, green)
+  label('哨片台', -7, -9.3, gold)
+  label('后台', 3, -10)
+  label('W  ↑', 0, -15.2, gold)
+  label('巴松席', -1, 5.2, green)
+  label('合排凳', 6.3, 0.5, green)
+  label('观众席', 0, 16.8)
+  label('S  ↓', 0, 19.8, gold)
+  label('A', -13.4, 1.5, gold)
+  label('D', 13.4, 1.5, gold)
+  dot(w, 7, '#191221')
+  dot(w, 5, paper)
+  c.strokeStyle = paper
+  c.beginPath()
+  c.arc(X(w.x), Y(w.z), 9 + 1.4 * Math.sin(w.time * 4), 0, Math.PI * 2)
+  c.stroke()
+  label('白点是你　·　沿右侧廊绕到长号前方', 0, 21.7)
+}

@@ -1,7 +1,7 @@
 import { reedCase } from './cane.js'
 import * as T from 'three'
 import { musician, bassoon, trombone } from '../../public/stage.js'
-import { brass, floor } from './world.js'
+import { brass, floor, elbowLocal } from './world.js'
 import { hall } from './hall.js'
 import { cast } from './players.js'
 
@@ -77,9 +77,41 @@ export function renderer(canvas) {
       b.limbs[1 - j](grip.toArray(), w.stand, d, w.walk ? Math.sin(w.stride) : 0, support)
     }
     b.skin.color.copy(b.base).lerp(new T.Color(0xff6036), w.shock)
+    // The two players and conductor react to current contact and sounding voices.
+    const flinch = w.shock / 0.45
+    for (const [i, actor] of [b, t, c].entries()) {
+      const blink = (w.time + i * 0.74) % (3.6 + i * 0.46) < 0.104
+      actor.eyes.forEach(({ g, pupil }, side) => {
+        g.scale.y = blink
+          ? 0.09
+          : i === 0 && flinch > 0.7
+            ? 0.12
+            : 1 + flinch * (i === 2 ? 0.36 : 0.22)
+        pupil.position.x =
+          i === 0
+            ? w.warn
+              ? 0.056
+              : 0.013 + flinch * 0.04
+            : i === 1
+              ? -0.04 * (w.tuck + flinch)
+              : -0.032
+        pupil.position.y = i === 1 ? -0.042 * flinch : i === 0 ? 0.042 * flinch : 0
+        actor.brows[side].rotation.z = (side ? 1 : -1) * (0.045 + flinch * (i === 2 ? 0.6 : -0.32))
+        actor.brows[side].position.y = 0.18 + (i === 2 ? -0.035 : 0.055) * flinch
+      })
+      actor.mouth.scale.y =
+        i === 0 ? 0.036 + flinch * 0.131 : i === 2 ? 0.036 + flinch * 0.08 : 0.036
+    }
     t.head.rotation.y = 1.08 - (w.time < w.careful ? 0.18 : 0)
     horn.slide.position.x = 1.134 * w.slide
-    t.limbs[0]([0.542 + horn.slide.position.x, 1.011, 0.258], 0)
+    t.limbs[0](
+      [0.542 + horn.slide.position.x, 1.011, 0.258],
+      0,
+      0,
+      0,
+      null,
+      elbowLocal(w.slide, w.tuck),
+    )
     t.limbs[1]([0.595, 1.087, 0.055], 0)
     const pattern = [
       [0, -1],
@@ -105,6 +137,10 @@ export function renderer(canvas) {
     )
     baton.rotation.z = -0.62 + x * 0.45
     baton.position.copy(hand).add(new V(0, 0.38, 0).applyQuaternion(baton.quaternion))
+    const close = w.sharing && w.sit ? 1 - w.stand : 0
+    zoom *= 1 - 0.47 * close
+    yaw += 0.29 * close
+    elevation += 0.25 * close
     const h = zoom * Math.cos(elevation)
     let cz = T.MathUtils.clamp(w.z + Math.cos(yaw) * h, -13.45, 17.42)
     if (w.z < -7.5 && cz > -7.58) cz = Math.max(-13.5, w.z - Math.abs(Math.cos(yaw) * h))
@@ -114,7 +150,7 @@ export function renderer(canvas) {
       Math.min(9.4, w.y + 1.48 + zoom * Math.sin(elevation)),
       cz,
     )
-    camera.lookAt(w.x, w.y + 1.45, w.z)
+    camera.lookAt(w.x + 0.2 * close, w.y + 1.45 + 0.26 * close, w.z - 0.24 * close)
     caseModels.forEach((m, i) => {
       m.visible = w.z < -6
       m.position.y = 1.03 + (bench && i === selected ? 0.085 : 0)

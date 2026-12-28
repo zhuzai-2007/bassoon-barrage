@@ -1,5 +1,6 @@
+import { drawMap } from './map.js'
 import { atBench, restore, reeds } from './reeds.js'
-import { dt, theatre, step, interact, seats, blocked } from './world.js'
+import { dt, theatre, step, interact, seats, blocked, atStool } from './world.js'
 import { groups, keyPitch, keyName, label, choose, repertoire, rehearsal, titles } from './music.js'
 import { sampler } from './audio.js'
 const $ = (id) => document.getElementById(id),
@@ -20,6 +21,7 @@ let ctx,
   last = 0,
   acc = 0,
   attack = 0,
+  stepSeat = false,
   frame = 0
 const soloists = titles.map((_, i) => seats.find((s) => s.voice === i))
 const options = /** @type {HTMLSelectElement} */ ($('programme'))
@@ -30,6 +32,7 @@ titles.forEach((t, i) => {
 })
 for (const el of [options, section]) el.onchange = () => canvas.focus()
 function clear() {
+  stepSeat = false
   keys.clear()
   held.length = 0
   audio?.silence()
@@ -105,6 +108,12 @@ document.onvisibilitychange = () => {
   if (document.hidden && bench.open) closeBench(false)
   if (document.hidden && audio && !paused) pause()
 }
+const map = /** @type {HTMLCanvasElement} */ ($('map'))
+$('guide').onclick = () => {
+  map.hidden = !map.hidden
+  $('guide').textContent = map.hidden ? '剧院平面图 · P' : '收起平面图 · P'
+  canvas.focus()
+}
 window.onkeydown = (e) => {
   if (!audio || e.target instanceof HTMLSelectElement || e.metaKey || e.altKey || e.ctrlKey) return
   const code = e.code
@@ -119,6 +128,8 @@ window.onkeydown = (e) => {
   }
   if (paused || e.repeat) return
   if (code === 'Space') e.preventDefault()
+  if (code === 'KeyP' && !run) $('guide').click()
+  if (code === 'KeyE' && !keys.size) stepSeat = true
   keys.add(code)
   if (code === 'KeyF' && atBench(world) && !run) {
     selectReed(equipped.index, equipped.trim)
@@ -164,7 +175,10 @@ function finish() {
     over.toFixed(1) +
     ' 秒' +
     (score.octet ? ' · 回应 ' + entries + ' 次' : '') +
-    (bars[most] ? ' · 重练第 ' + (most + 1) + ' 小节' : '')
+    (bars[most] ? ' · 重练第 ' + (most + 1) + ' 小节' : '') +
+    (world.elbows > run.startElbows
+      ? ' · 右肘抢拍 ' + (world.elbows - run.startElbows) + ' 次'
+      : '')
   run = null
   options.disabled = section.disabled = false
   $('desk').hidden = true
@@ -184,6 +198,7 @@ $('rehearsal').onclick = () => {
   }
   clear()
   run = rehearsal(repertoire[+options.value])
+  run.startElbows = world.elbows
   last = ctx.currentTime
   acc = 0
   options.disabled = section.disabled = true
@@ -198,7 +213,26 @@ $('rehearsal').onclick = () => {
   canvas.focus()
 }
 function panel() {
-  $('msg').textContent = world.time < world.until ? world.message : ''
+  if (!map.hidden && !run && !bench.open) drawMap(map, world)
+  $('msg').classList.toggle('alert', world.warn)
+  $('msg').textContent = world.warn
+    ? '右肘靠近 · 按住空格'
+    : world.unsafeRise
+      ? '右肘还在头顶 · 继续低头'
+      : world.time < world.until
+        ? world.message
+        : world.sharing && world.sit
+          ? world.careful > world.time
+            ? '长号收肘中 · ' + Math.ceil(world.careful - world.time) + ' 秒'
+            : world.duck > 0.9
+              ? '可以起身'
+              : '合排凳 · F 请长号收肘 · 空格低头'
+          : atStool(world)
+            ? 'E 坐上合排凳 · 选一首二重奏'
+            : ''
+  canvas.dataset.seat = world.sit && world.sharing && world.stand === 0 ? 'duet' : ''
+  canvas.dataset.elbows = String(world.elbows)
+  canvas.dataset.tuck = String(world.tuck)
   canvas.dataset.beat = String(run?.beat ?? '')
   canvas.dataset.pitch = String(world.voices[0]?.m || 0)
   canvas.dataset.voices = world.voices
@@ -217,17 +251,19 @@ function panel() {
   }
   canvas.dataset.z = String(world.z)
   if (!run) {
-    const route = atBench(world)
-      ? 'F 打开哨片盒'
-      : world.z < -7.5
-        ? '工作台在后台左侧 · 靠近绿灯'
-        : world.z > 7.5
-          ? '沿过道按 W 回舞台，沿台前向左到侧廊'
-          : Math.abs(world.x) > 9.9
-            ? 'W 沿侧廊进入后台'
-            : world.z > 4.4
-              ? 'A 沿台前向左到侧廊，再按 W 进后台'
-              : '去工作台 · S 离座，沿台前向左到侧廊，再按 W 进后台'
+    const route = atStool(world)
+      ? '合排凳 · 试试《小星星》里的第六、七把位'
+      : atBench(world)
+        ? 'F 打开哨片盒'
+        : world.z < -7.5
+          ? '工作台在后台左侧 · 靠近绿灯'
+          : world.z > 7.5
+            ? '沿过道按 W 回舞台，沿台前向左到侧廊'
+            : Math.abs(world.x) > 9.9
+              ? 'W 沿侧廊进入后台'
+              : world.z > 4.4
+                ? 'A 沿台前向左到侧廊，再按 W 进后台'
+                : '去工作台 · S 离座，沿台前向左到侧廊，再按 W 进后台'
     $('route').textContent =
       '哨片「' + reeds[equipped.index].name + '」 ' + signed(equipped.trim) + '　' + route
     $('place').textContent =
@@ -311,7 +347,7 @@ function pulse() {
     pitch: key?.pitch,
     id: key?.id,
     duck: keys.has('Space'),
-    sit: keys.has('KeyE'),
+    sit: stepSeat || keys.has('KeyE'),
     test:
       !run && keys.has('KeyI')
         ? { voice, m: [0, 69, 70, 70, 57, 70, 53, 46][voice], id: 'test' }
@@ -319,6 +355,7 @@ function pulse() {
   }
   while (acc >= dt) {
     step(world, input, run)
+    stepSeat = false
     acc -= dt
     if (run && run.beat >= run.score.beats) {
       finish()

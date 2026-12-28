@@ -185,6 +185,25 @@
       padding: 9px 14px;
       border-radius: 6px;
     }
+    #msg.alert {
+      background: #9c3229;
+      color: white;
+      font-weight: 700;
+    }
+    #map {
+      position: fixed;
+      right: 16px;
+      bottom: 24px;
+      width: min(310px, 42vw);
+      height: auto;
+      border-radius: 10px;
+      box-shadow: 0 8px 24px #180e1ba8;
+      pointer-events: none;
+    }
+    body:has(dialog[open]) #map,
+    body:has(footer:not([hidden])) #map {
+      display: none;
+    }
     #msg:empty {
       display: none;
     }
@@ -288,7 +307,15 @@
     </p>
     <small id="stats"></small>
     <small id="route"></small>
+    <button id="guide">剧院平面图 · P</button>
   </section>
+  <canvas
+    hidden
+    id="map"
+    width="600"
+    height="816"
+    aria-label="剧院平面图，标有巴松席、合排凳、后台工作台和当前位置"
+  ></canvas>
   <footer hidden id="desk">
     <div id="bar"><b id="beat"></b><b id="cue"></b></div>
     <div id="strip"></div>
@@ -318,7 +345,8 @@
       <small>港湾剧院　／　夜场排练</small>
       <h1>末班渡船</h1>
       <p>
-        你坐在第一排，负责巴松领奏。吹出前两拍，指挥会让你选中的声部接话。留神身后长号手的右肘。
+        你坐在第一排，负责巴松领奏。吹出前两拍，指挥会让你选中的声部接话。想跟长号挤一张谱架，按 P
+        找到合排凳，小心他的右肘。
       </p>
       <p>也可以起身绕过指挥台，去观众席听听他们怎么说。</p>
       <button class="go" id="start">进入剧院</button><a href="./">返回</a>
