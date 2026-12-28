@@ -1,0 +1,114 @@
+{
+  "revision": "52ceb8232052f43e60090dbdccc6eff7d0252ac2",
+  "license": "CC0",
+  "samples": [
+    {
+      "path": "Woodwinds/Flute/susNV/LDFlute_susNV_A3_v3_1.wav",
+      "file": "public/snd/F69.mp3",
+      "sourceHash": "8a24758e25e1b6036fc8ca55cdff129d18d70b0719cdb63f6eb6dc756b41cfc7",
+      "sha256": "b78d8588cf6d58b2398690708a8c32420c5e771e0d1c62e6e8e034ed3a0b2a37"
+    },
+    {
+      "path": "Woodwinds/Flute/susNV/LDFlute_susNV_A4_v3_1.wav",
+      "file": "public/snd/F81.mp3",
+      "sourceHash": "9958014f58a16b5b28b8a8b3afe2e28a9f5af5b68c9bc9057ea2cbdfcadbf4df",
+      "sha256": "7d0babe9978a29f8241cf207cdec0288f112a6bd07ba8f5e9d98bd6f48e855da"
+    },
+    {
+      "path": "Woodwinds/Flute/susNV/LDFlute_susNV_A5_v3_1.wav",
+      "file": "public/snd/F93.mp3",
+      "sourceHash": "36f09bd6d712c9c55d4e32e15bca12966f0dc96206973c8aa25088036f662513",
+      "sha256": "0b60d99ecf429c333b7cc6a5829917651725737bd5e04d0db55f1fb9e683a6a0"
+    },
+    {
+      "path": "Woodwinds/Clarinet/susLong/DCClar_susLong_A#2_v2_rr1_sum.wav",
+      "file": "public/snd/C58.mp3",
+      "sourceHash": "82be872b7915c833e06910846e3398b55591f69bfe6474c39dd4051742db2700",
+      "sha256": "ebb58067e5d57717fe354ed811d7599d7f9fb8e9111e33715fc51aa9fb943c37"
+    },
+    {
+      "path": "Woodwinds/Clarinet/susLong/DCClar_susLong_A#3_v2_rr1_sum.wav",
+      "file": "public/snd/C70.mp3",
+      "sourceHash": "779e2cad84f6f5103272f17cb4637a94d8e9c533a5811233595960cad61b391f",
+      "sha256": "04ce9419d191940481779a6e3ff4d5c0ddc9cea0f06df387038603b9f13ef19c"
+    },
+    {
+      "path": "Woodwinds/Clarinet/susLong/DCClar_susLong_A#4_v2_rr1_sum.wav",
+      "file": "public/snd/C82.mp3",
+      "sourceHash": "569e902693e7d04ecd20507f0a3dd0be92a7a3cdf14ab685d89aefacff2a34cb",
+      "sha256": "4d62bf007acfb20563b8afdbf06b32295fb235a425623d975276988d9cc9db0a"
+    },
+    {
+      "path": "Woodwinds/Oboe/Sus/Oboe_Sus_A#2_v3_Main.wav",
+      "file": "public/snd/O58.mp3",
+      "sourceHash": "78333824a35f1187a8d30e039ca1965113ee194cd9710afe2c3a1e9eb5a486b6",
+      "sha256": "e225818bfe757616e0792dc68a7f1700f201a31f47713fa1f036452ef4c19f51"
+    },
+    {
+      "path": "Woodwinds/Oboe/Sus/Oboe_Sus_A#3_v3_Main.wav",
+      "file": "public/snd/O70.mp3",
+      "sourceHash": "fcd9b2165297d50d1968bea121226450f78838b9d18087f3925ce92b6e9798b9",
+      "sha256": "5c05c5f60094873064a5e039fc23b77efe62d2af6113433fd890487200dd7705"
+    },
+    {
+      "path": "Woodwinds/Oboe/Sus/Oboe_Sus_A#4_v3_Main.wav",
+      "file": "public/snd/O82.mp3",
+      "sourceHash": "dc9a1faae5ccaea8aea2b67438b9efde2c1b1b7f422c97b70d493445e07009e8",
+      "sha256": "3cd3a845122ae48d53da22bd890c407a56713aafe1541407f65a614d332b1725"
+    },
+    {
+      "path": "Brass/Trumpet/sus/Sum_SHTrumpet_sus_A2_v3_rr1.wav",
+      "file": "public/snd/P57.mp3",
+      "sourceHash": "6c331fb59ab6668e4f77ce59c19445fc52d1082f376df853c9282ed518205a5f",
+      "sha256": "882cb93e07e66e1ba9ca6c687e7b4734c89858338815b37af06036eb7d0a07ea"
+    },
+    {
+      "path": "Brass/Trumpet/sus/Sum_SHTrumpet_sus_A#3_v3_rr1.wav",
+      "file": "public/snd/P70.mp3",
+      "sourceHash": "c931621fae92e22cc73ee43924c0d30ee629764bb37c30cc427b59411198461d",
+      "sha256": "ba2a1720c10d56bc73b3d79be8a7d4a5f70a94fe597e9f2943b3cf2ee96bb5e0"
+    },
+    {
+      "path": "Brass/Trumpet/sus/Sum_SHTrumpet_sus_A4_v3_rr1.wav",
+      "file": "public/snd/P81.mp3",
+      "sourceHash": "0cd9d6d4dedadc6bfb9625045e632f84f6cd7b2a005f72b7efd198e5b0571172",
+      "sha256": "feb06561b34ad6f2c35093197d6f4eb633b9944618717fb231c198f3371c8770"
+    },
+    {
+      "path": "Brass/F Horn/sus/MOHorn_sus_A#1_v2_1.wav",
+      "file": "public/snd/H46.mp3",
+      "sourceHash": "1a65415731a0be8a1a51ce31f7989180fde674173821acceaceef0f3511d5f35",
+      "sha256": "efaf957234709b3fdb3a796502c235de8fb2def482abb166845ff4cc61bf46b1"
+    },
+    {
+      "path": "Brass/F Horn/sus/MOHorn_sus_A2_v2_1.wav",
+      "file": "public/snd/H57.mp3",
+      "sourceHash": "8fab29daee8570e8a272b373e7ad906bbe6b4845c1994897e45112e71233c708",
+      "sha256": "1f4cc3d20576c6ae234bfcca9748e04a9734e9e2f9c0941442e395fab947123f"
+    },
+    {
+      "path": "Brass/F Horn/sus/MOHorn_sus_C3_v2_1.wav",
+      "file": "public/snd/H60.mp3",
+      "sourceHash": "c0c0b157dcde094c4417b7c165d645897cde9ea6d74247bbab0c0e75355e78c3",
+      "sha256": "5a8fb49e0a004756d44681612ed8459084855117d6d5ad1fe6836f0e949df254"
+    },
+    {
+      "path": "Brass/Tuba/sus/Tuba3_sus_A#0_v2_rr1_Mid.wav",
+      "file": "public/snd/U34.mp3",
+      "sourceHash": "044f31773953d600c2591b78132e7e839cf064c29fbe41b039241de83efce777",
+      "sha256": "8f25eeef1a53ef5494257d8d00d32297c94b8870a5e446499d3db4b95ba97fe5"
+    },
+    {
+      "path": "Brass/Tuba/sus/Tuba3_sus_A#1_v2_rr1_Mid.wav",
+      "file": "public/snd/U46.mp3",
+      "sourceHash": "64fba4c0bcdc36c82e48ec63d6820940b9c7074af096f4dac417147acd8d3a26",
+      "sha256": "018ec4cf4f0620e64188f4f4855551074d4e61fb931108fd5e6444af969043ae"
+    },
+    {
+      "path": "Brass/Tuba/sus/Tuba3_sus_A#2_v2_rr1_Mid.wav",
+      "file": "public/snd/U58.mp3",
+      "sourceHash": "8821818170c62d1f084104311ff0832e082a66c3899c3af5da1e8fc7a1f6815f",
+      "sha256": "445b16b94327b7f0f0b28cc537e08201ce090bc832894e45c0b66878b5daca8c"
+    }
+  ]
+}

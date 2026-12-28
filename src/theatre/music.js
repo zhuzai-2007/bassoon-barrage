@@ -1,0 +1,75 @@
+import {songs,positions,label} from '../../public/score.js'
+export const banks={
+ bassoon:['B',37,41,45,48,55,60,63,68,69],flute:['F',69,81,93],oboe:['O',58,70,82],clarinet:['C',58,70,82],
+ horn:['H',46,57,60],trumpet:['P',57,70,81],trombone:['T',41,46,50,53,60,63,65],tuba:['U',34,46,58]}
+export const names=Object.keys(banks)
+export const titles=['巴松','长笛','双簧管','单簧管','圆号','小号','长号','大号']
+export const groups=['独奏','木管','铜管','全体']
+export const scale=[0,2,4,5,7,9,11]
+export function keyPitch(key,shift){
+ const i='ZXCVBNM'.indexOf(key.slice(3))
+ if(/^Key[ZXCVBNM]$/.test(key))return 36+scale[i]
+ if(/^Digit[1-7]$/.test(key))return (shift?60:48)+scale[+key[5]-1]
+ return {KeyJ:48,KeyK:55,KeyL:60}[key]||0
+}
+export function keyName(m){
+ if(!m)return '休'
+ const i=scale.indexOf(m%12)
+ return m<48?'ZXCVBNM'[i]:(m>=60?'⇧':'')+(i+1)
+}
+export {label}
+// Original concert-pitch score. Each bar starts with the player's two-beat call.
+const rows=[
+ [[50,57],[76,74],[69,65],[62,64],[57],[65,64],[53],[38,45]],
+ [[53,52],[72,76],[65,67],[60,62],[53],[69,67],[53],[41]],
+ [[48,55],[79,76],[72,71],[64,67],[55],[64,62],[52],[36,43]],
+ [[45,52],[76,73],[69,67],[61,64],[57],[67,64],[52],[33]],
+ [[50,53],[77,81],[74,69],[65,64],[57],[62,65],[53],[38,45]],
+ [[43,50],[82,79],[74,70],[62,65],[58],[67,65],[53],[31]],
+ [[45,55],[76,79],[73,69],[67,64],[57],[64,61],[52],[33,40]],
+ [[50,62],[77],[69],[62],[57],[65],[53],[38]]]
+export const ferry={title:'末班渡船',bpm:84,beats:32,octet:true,notes:rows.flatMap((row,bar)=>row.flatMap((part,voice)=>part.map((m,i)=>{
+ const at=bar*4+(voice?2:0)+i
+ return {at,end:at+(voice===0?1:part.length===1?1.85:i?.93:.78),m,voice,v:[1,.57,.53,.66,.65,.44,.55,.69][voice]}
+})))}
+export const repertoire=[ferry,...songs.map(song=>({...song,octet:false,notes:song.parts.flatMap((part,i)=>part.filter(n=>n.m).map(n=>({...n,voice:i?0:6})))}))]
+for(const score of repertoire){
+ let last=1
+ for(const note of score.notes)if(note.voice===6){
+  last=positions(note.m).reduce((a,b)=>Math.abs(b-last)<Math.abs(a-last)?b:a)
+  note.slide=(last-1)/6
+ }
+}
+export function rehearsal(score){
+ return {score,beat:-4,bar:-1,choice:3,answer:0,held:0,locked:false,answered:false,entries:0,right:0,miss:0,wrong:0,over:0,bars:[],voices:[],prepare:[],target:null}
+}
+export function choose(r,choice){r.choice=choice;if(!choice)r.answer=0}
+export function perform(r,dt,pitch,visible=true){
+ const {score,beat}=r,bar=Math.floor(beat/4)
+ if(bar!==r.bar){Object.assign(r,{bar,answer:0,held:0,locked:false,answered:false})}
+ const target=score.notes.find(n=>!n.voice&&n.at<=beat&&beat<n.end)
+ r.target=target
+ if(beat>=0){
+ const outcome=target?(!pitch?'miss':Math.abs(target.m-pitch)<=.35?'right':'wrong'):pitch?'over':null
+ if(outcome){r[outcome]+=dt;if(outcome!=='right')r.bars[bar]=(r.bars[bar]||0)+dt}
+ if(score.octet&&!r.locked){
+ if(beat-bar*4>=1.5){r.locked=true;r.answer=r.held>=.18?r.choice:0}
+ else if(visible&&outcome==='right')r.held+=dt
+ }
+ }
+ r.voices=[];r.prepare=[]
+ for(const n of score.notes){
+ if(!n.voice||n.end<=beat||n.at-beat>.35*score.bpm/60)continue
+ if(score.octet&&!(r.answer&(n.voice<=3?1:2)))continue
+ if(n.at<=beat)r.voices[n.voice]=n
+ else r.prepare[n.voice]=n
+ }
+ if(score.octet&&!r.answered&&r.voices.some(Boolean)){r.answered=true;r.entries++}
+ r.beat+=dt*score.bpm/60
+}
+export function root(voice,pitch){
+ const [prefix,...roots]=banks[names[voice]]
+ const m=roots.reduce((a,b)=>Math.abs(a-pitch)<=Math.abs(b-pitch)?a:b)
+ if(Math.abs(m-pitch)>6)throw Error('超出采样音域')
+ return {file:'./snd/'+prefix+m+'.mp3',m}
+}
