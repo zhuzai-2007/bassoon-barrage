@@ -1,3 +1,4 @@
+import { followTempo } from './conducting.js'
 import { lights, cueLights } from './lighting.js'
 import { hearBand } from './balance.js'
 import {
@@ -297,7 +298,11 @@ export function step(w, input, r = null) {
         applauded: false,
       })
   }
-  if (r) perform(r, dt, pitch, !blocked(w, { x: 0, z: 6.2 }), voice?.v)
+  if (r) {
+    const visible = !blocked(w, { x: 0, z: 6.2 })
+    followTempo(r, input, visible, dt)
+    perform(r, dt, pitch, visible, voice?.v)
+  }
   if (r && r.beat >= r.score.beats && r.right > 0) w.applause = w.time + 3.4
   if (r && r.beat < 0) w.applause = 0
   w.beat = r ? r.beat + 4 : w.beat + dt * 1.6

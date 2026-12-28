@@ -47,7 +47,9 @@ try {
  mix(audio,w,r,.49)
  room.update(w,.49,r.beat<tide.beats)
  if(tick%5===0){
- const shot=r.beat<50.15?5:r.beat<53?2:r.beat<56?3:r.beat<60?0:r.beat<64?1:4
+ const curtain=w.applause?w.time-w.applause+3.4:0
+ const shot=r.beat<50.15?5:r.beat<53?2:r.beat<56?3:r.beat<60?0:r.beat<64?1:curtain<1?4:6
+ if(shot===6)w.listen=27
  draw({w,shot,yaw:.49,elevation:.38,zoom:7.3,size:[848,480,1]})
  await window.writeFrame(canvas.toDataURL('image/jpeg',.96))
  }

@@ -109,6 +109,7 @@ export function rehearsal(score, lineups = plans()) {
       score.notes.filter((n) => n.at < 4 * i + 4.6 && n.end > 4 * i),
     ),
     beat: -4,
+    tempo: score.bpm,
     bar: -1,
     choice: 3,
     answer: 0,
@@ -214,7 +215,7 @@ export function perform(r, dt, pitch, visible = true, intensity = 1) {
   r.voices = []
   r.prepare = []
   for (const n of notes) {
-    if (!n.voice || n.end <= beat || n.at - beat > (0.35 * score.bpm) / 60) continue
+    if (!n.voice || n.end <= beat || n.at - beat > (0.35 * r.tempo) / 60) continue
     if (score.interactive && !r.responders[n.voice]) continue
     if (n.at <= beat) r.voices[n.voice] = n
     else r.prepare[n.voice] = n
@@ -227,7 +228,7 @@ export function perform(r, dt, pitch, visible = true, intensity = 1) {
     r.drumSounded = true
     r.drumEntries++
   }
-  r.beat += (dt * score.bpm) / 60
+  r.beat += (dt * r.tempo) / 60
 }
 export function root(voice, pitch) {
   const [prefix, ...roots] = banks[bankFor[voice]]

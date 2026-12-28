@@ -175,6 +175,7 @@ function pause() {
   acc = 0
   $('pause').textContent = paused ? '继续' : '暂停'
   if (!paused) ctx.resume()
+  else panel()
   canvas.focus()
 }
 $('pause').onclick = pause
@@ -432,6 +433,7 @@ function panel() {
   canvas.dataset.elbows = String(world.elbows)
   canvas.dataset.tuck = String(world.tuck)
   canvas.dataset.beat = String(run?.beat ?? '')
+  if (!run) canvas.dataset.tempo = ''
   canvas.dataset.pitch = String(world.voices[0]?.m || 0)
   canvas.dataset.voices = world.voices
     .map((n, i) => (n ? i : null))
@@ -538,6 +540,9 @@ function panel() {
     beat < 0
       ? '准备拍 ' + Math.ceil(-beat)
       : '第 ' + (first / 4 + 1) + ' 小节　' + (1 + Math.floor(beat % 4)) + ' / 4'
+  $('tempo').hidden = !score.interactive
+  $('tempo').textContent = ', 慢　' + Math.round(run.tempo) + ' BPM　. 快'
+  canvas.dataset.tempo = String(run.tempo)
   $('roster').hidden = !score.band
   if (score.band) {
     const count = world.voices.filter(Boolean).length
@@ -605,6 +610,7 @@ function pulse() {
       Number(keys.has('KeyW') || keys.has('ArrowUp')),
     breath: breath && !trial,
     dynamic: trial ? 1 : dynamic,
+    tempo: Number(keys.has('Period')) - Number(keys.has('Comma')),
     tune: Number(keys.has('KeyR')) - Number(keys.has('KeyQ')),
     lip: Number(keys.has('BracketRight')) - Number(keys.has('BracketLeft')),
     setup: trial || equipped,

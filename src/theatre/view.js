@@ -1,3 +1,4 @@
+import { stroke, curtainCall } from './conducting.js'
 import { stageShader } from './lighting.js'
 import { ear } from './house.js'
 import { nearbyPlayer } from './tuning.js'
@@ -147,36 +148,38 @@ export function renderer(canvas, backend = 'auto') {
       elbowLocal(w.slide, w.tuck),
     )
     t.limbs[1]([0.595, 1.087, 0.055], 0)
-    const pattern = [
-      [0, -1],
-      [-0.85, -0.2],
-      [0.85, -0.15],
-      [0, 1],
-    ]
-    const beat = w.beat % 4,
-      k = Math.floor(beat),
-      p = beat - k,
-      f = p * p * (3 - 2 * p)
-    const [x, y] = pattern[k].map((n, j) => n + (pattern[(k + 1) % 4][j] - n) * f)
+    const { x, y, phase: p, position: beat } = stroke(w.beat)
+    const { turn, bow, lower, stride } = curtainCall(w)
+    c.p.rotation.y = Math.PI * (1 - turn) + 0.78
+    c.upper.rotation.x = 0.28 * bow
+    c.upper.rotation.z = 0.27 * bow
     // Convert the conductor's upstage-facing gesture into the rig's diagonal torso frame.
     const axis = new V(0, 1, 0)
-    const amplitude = 0.35 + 0.65 * w.gesture
+    const amplitude = (0.35 + 0.65 * w.gesture) * (1 - 0.95 * lower)
     const hand = new V(
       -0.44 + 0.29 * x * amplitude,
-      0.88 + y * 0.32 * amplitude,
+      0.88 + y * 0.32 * amplitude - 0.49 * lower,
       0.57 + 0.1 * Math.sin(Math.PI * p),
     ).applyAxisAngle(axis, -0.78)
-    c.limbs[0](hand.toArray(), 0.88)
+    c.limbs[0](hand.toArray(), 0.88, 0, stride)
     const lift = w.signal ? Math.min(1, Math.max(0, (beat - 1.5) * 3), (4 - beat) * 3) : 0
     const glance = T.MathUtils.clamp(w.cueAngle, -1.04, 1.04)
-    c.head.rotation.set(0.08 + 0.04 * Math.cos(beat * Math.PI * 2), -0.78 + lift * glance, 0)
+    c.head.rotation.set(
+      0.08 + 0.27 * bow + 0.04 * Math.cos(beat * Math.PI * 2),
+      -0.78 + lift * glance,
+      0,
+    )
     const cue = new V(
       0.38 + 0.33 * Math.sin(glance) * lift,
-      0.57 + lift * amplitude * (w.signal >= 3 ? 0.58 : 0.35),
+      0.57 - 0.22 * lower + lift * amplitude * (w.signal >= 3 ? 0.58 : 0.35),
       0.36 + 0.21 * lift,
     ).applyAxisAngle(axis, -0.78)
-    c.limbs[1](cue.toArray(), 0.88)
-    const direction = new V(0.21 + x * 0.42 * amplitude, 0.68 + 0.24 * y, 0.65 - 0.2 * y)
+    c.limbs[1](cue.toArray(), 0.88, 0, stride)
+    const direction = new V(
+      0.21 + x * 0.42 * amplitude,
+      0.68 + 0.24 * y - 0.9 * lower,
+      0.65 - 0.2 * y,
+    )
       .normalize()
       .applyAxisAngle(axis, -0.78)
     baton.quaternion.setFromUnitVectors(axis, direction)

@@ -44,6 +44,15 @@ try {
       path: 'test-results/tide-' + (backend === 'auto' ? '' : backend + '-') + shot + '.png',
     })
   }
+  while (r.beat < r.score.beats) step(w, {}, r)
+  for (let j = 0; j < 210; j++) step(w, {})
+  if (!w.people.some((a) => a.applauded)) throw Error('no curtain call')
+  w.listen = 27
+  await page.evaluate(
+    (w) => window.draw({ w, shot: 6, yaw: 0, elevation: 0, zoom: 7.3, size: [960, 600, 1] }),
+    w,
+  )
+  await page.screenshot({ path: 'test-results/bow-' + backend + '.png' })
   if (errors.length) throw Error(errors.join('\n'))
 } finally {
   await browser.close()
