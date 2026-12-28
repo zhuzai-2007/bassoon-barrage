@@ -1,3 +1,4 @@
+import { atBench, restore, reeds } from './reeds.js'
 import { dt, theatre, step, interact, seats, blocked } from './world.js'
 import { groups, keyPitch, keyName, label, choose, repertoire, rehearsal, titles } from './music.js'
 import { sampler } from './audio.js'
@@ -33,6 +34,58 @@ function clear() {
   held.length = 0
   audio?.silence()
 }
+const bench = /** @type {HTMLDialogElement} */ ($('bench'))
+const trim = /** @type {HTMLInputElement} */ ($('trim'))
+const slot = 'bb.theatre.reed.v1'
+let equipped = restore(null),
+  trial
+try {
+  equipped = restore(localStorage.getItem(slot))
+} catch {}
+const signed = (n) => (n > 0 ? '+' : '') + n + ' 音分'
+function setTrim() {
+  trial.trim = trim.valueAsNumber
+  $('offset').textContent = signed(trial.trim)
+}
+trim.oninput = setTrim
+const buttons = reeds.map((reed, index) => {
+  const b = document.createElement('button')
+  b.textContent = reed.name
+  b.style.setProperty('--thread', '#' + reed.thread.toString(16).padStart(6, '0'))
+  b.onclick = () => selectReed(index, 0)
+  $('rack').append(b)
+  return b
+})
+function selectReed(index, value) {
+  clear()
+  trial = { index }
+  trim.value = String(value)
+  setTrim()
+  buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(index === i)))
+  $('character').textContent = reeds[index].note
+}
+function closeBench(save) {
+  clear()
+  if (save) {
+    equipped = trial
+    try {
+      localStorage.setItem(slot, JSON.stringify(equipped))
+    } catch {
+      world.message = '本次有效 · 浏览器未开放本地保存'
+      world.until = world.time + 4
+    }
+  }
+  benchFrame = ''
+  trial = null
+  bench.close()
+  canvas.focus()
+}
+$('equip').onclick = () => closeBench(true)
+$('discard').onclick = () => closeBench(false)
+bench.oncancel = (e) => {
+  e.preventDefault()
+  closeBench(false)
+}
 function pause() {
   if (!audio) return
   paused = !paused
@@ -49,11 +102,17 @@ window.onblur = () => {
   if (run && !paused) pause()
 }
 document.onvisibilitychange = () => {
+  if (document.hidden && bench.open) closeBench(false)
   if (document.hidden && audio && !paused) pause()
 }
 window.onkeydown = (e) => {
   if (!audio || e.target instanceof HTMLSelectElement || e.metaKey || e.altKey || e.ctrlKey) return
   const code = e.code
+  if (bench.open) {
+    const pitch = keyPitch(code, e.shiftKey)
+    if (pitch && !e.repeat && !paused) held.push({ code, pitch, id: ++attack })
+    return
+  }
   if (code === 'Escape' && !e.repeat) {
     pause()
     return
@@ -61,6 +120,11 @@ window.onkeydown = (e) => {
   if (paused || e.repeat) return
   if (code === 'Space') e.preventDefault()
   keys.add(code)
+  if (code === 'KeyF' && atBench(world) && !run) {
+    selectReed(equipped.index, equipped.trim)
+    bench.showModal()
+    return
+  }
   if (code === 'KeyF') interact(world)
   const cue = { KeyQ: 1, KeyR: 2, KeyT: 3, KeyG: 0 }[code]
   if (run?.score.octet && cue !== undefined) choose(run, cue)
@@ -142,8 +206,30 @@ function panel() {
     .filter((i) => i != null)
     .join(',')
   canvas.dataset.frames = String(frame)
+  canvas.dataset.x = String(world.x)
+  if (bench.open) {
+    const n = world.voices[0]
+    $('needle').hidden = !n
+    if (n) $('needle').style.left = Math.max(0, Math.min(100, 50 + n.cents / 1.2)) + '%'
+    $('meter').textContent = n
+      ? label(Math.round(n.m - n.cents / 100)) + '　' + signed(n.cents)
+      : '等待试吹'
+  }
   canvas.dataset.z = String(world.z)
   if (!run) {
+    const route = atBench(world)
+      ? 'F 打开哨片盒'
+      : world.z < -7.5
+        ? '工作台在后台左侧 · 靠近绿灯'
+        : world.z > 7.5
+          ? '沿过道按 W 回舞台，沿台前向左到侧廊'
+          : Math.abs(world.x) > 9.9
+            ? 'W 沿侧廊进入后台'
+            : world.z > 4.4
+              ? 'A 沿台前向左到侧廊，再按 W 进后台'
+              : '去工作台 · S 离座，沿台前向左到侧廊，再按 W 进后台'
+    $('route').textContent =
+      '哨片「' + reeds[equipped.index].name + '」 ' + signed(equipped.trim) + '　' + route
     $('place').textContent =
       world.z >= 14.22
         ? '后排通廊'
@@ -208,6 +294,7 @@ function pulse() {
   acc += now - last
   last = now
   if (acc > 0.65) {
+    if (bench.open) closeBench(false)
     pause()
     return
   }
@@ -220,6 +307,7 @@ function pulse() {
     z:
       +(keys.has('KeyS') || keys.has('ArrowDown')) -
       Number(keys.has('KeyW') || keys.has('ArrowUp')),
+    setup: trial || equipped,
     pitch: key?.pitch,
     id: key?.id,
     duck: keys.has('Space'),
@@ -251,10 +339,16 @@ function pulse() {
     )
   }
 }
+let benchFrame = ''
 function render() {
-  if (!busy && !paused) {
+  // The close-up is stationary. Only the DOM meter changes while auditioning.
+  const next = bench.open ? [trial.index, innerWidth, innerHeight, devicePixelRatio].join('/') : ''
+  if (!busy && !paused && (!next || benchFrame !== next)) {
+    benchFrame = next
     busy = true
     worker.postMessage({
+      bench: bench.open,
+      selected: trial?.index,
       w: world,
       yaw,
       elevation,

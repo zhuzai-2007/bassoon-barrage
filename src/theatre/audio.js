@@ -40,7 +40,8 @@ export async function sampler(ctx, output = ctx.destination, embedded = null) {
       src.playbackRate.value = 2 ** ((n.m - sample.m) / 12)
       g.gain.value = 0
       p.pan.value = pan
-      f.frequency.value = wall ? 1800 : 18000
+      if (n.cutoff && n.cutoff < 18000) f.Q.value = -4
+      f.frequency.value = wall ? 1800 : (n.cutoff ?? 18000)
       src.connect(g).connect(f).connect(p).connect(output)
       src.onended = () => {
         if (active.get(i)?.src === src) active.delete(i)
@@ -59,7 +60,7 @@ export async function sampler(ctx, output = ctx.destination, embedded = null) {
     }
     const gain = (n.v ?? 1) * level * (wall ? 0.35 : 1)
     if (a.level !== gain) {
-      a.g.gain.setTargetAtTime(gain, t, 0.015)
+      a.g.gain.setTargetAtTime(gain, t, (n.attack ?? 15) / 1000)
       a.level = gain
     }
     if (a.pan !== pan) {
@@ -67,7 +68,7 @@ export async function sampler(ctx, output = ctx.destination, embedded = null) {
       a.pan = pan
     }
     if (a.wall !== wall) {
-      a.f.frequency.setTargetAtTime(wall ? 1800 : 18000, t, 0.04)
+      a.f.frequency.setTargetAtTime(wall ? 1800 : (n.cutoff ?? 18000), t, 0.04)
       a.wall = wall
     }
   }

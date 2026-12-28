@@ -197,6 +197,80 @@
     body:has(footer:not([hidden])) section {
       display: none;
     }
+
+    dialog {
+      margin: auto 4vw auto auto;
+      width: min(420px, 92vw);
+      padding: 24px;
+      color: #fff0d4;
+      background: linear-gradient(150deg, #31202a, #160f19);
+      border: 1px solid #bb9863;
+      box-shadow: 0 18px 60px #16091299;
+      border-radius: 8px;
+    }
+    dialog::backdrop {
+      background: linear-gradient(90deg, transparent 38%, #12081599);
+    }
+    dialog h2 {
+      font: 600 27px serif;
+      margin: 0.3em 0 0.7em;
+    }
+    #rack {
+      display: flex;
+      gap: 7px;
+    }
+    #rack button {
+      flex: 1;
+      border-bottom: 4px solid var(--thread);
+    }
+    #rack button[aria-pressed='true'] {
+      background: #ffe6ba;
+      color: #2b1c23;
+    }
+    #character {
+      min-height: 3.3em;
+    }
+    #scale {
+      position: relative;
+      height: 20px;
+      background:
+        repeating-linear-gradient(90deg, #d1af7b 0 1px, transparent 1px 10%),
+        linear-gradient(90deg, #493439 45%, #226955 45% 55%, #493439 55%);
+      margin: 12px 0 5px;
+    }
+    #needle {
+      position: absolute;
+      top: -4px;
+      bottom: -4px;
+      width: 3px;
+      background: #ffce70;
+      box-shadow: 0 0 6px #ffcd79;
+    }
+    #trim {
+      width: 100%;
+      accent-color: #edc38b;
+    }
+    dialog output {
+      display: block;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      color: #ffdc93;
+    }
+    dialog menu {
+      padding: 0;
+      margin-bottom: 0;
+      display: flex;
+      justify-content: space-between;
+    }
+    body:has(dialog[open]) :is(section, header, aside, #msg) {
+      display: none;
+    }
+    #route {
+      display: block;
+      max-width: 275px;
+      margin-top: 6px;
+      color: #ebce99;
+    }
   </style>
   <canvas id="stage" tabindex="0"></canvas>
   <header>
@@ -213,6 +287,7 @@
       >　按住 I 试音
     </p>
     <small id="stats"></small>
+    <small id="route"></small>
   </section>
   <footer hidden id="desk">
     <div id="bar"><b id="beat"></b><b id="cue"></b></div>
@@ -221,6 +296,23 @@
   </footer>
   <aside hidden id="review"><span id="report"></span><button id="dismiss">收起</button></aside>
   <div id="msg"></div>
+  <dialog id="bench" aria-labelledby="benchTitle">
+    <small>港湾剧院　 /　 双簧工作台</small>
+    <h2 id="benchTitle">今晚用哪支哨片？</h2>
+    <div id="rack"></div>
+    <p id="character"></p>
+    <small>按住 J、K、L 试吹 C3、G3、C4，也可用常规音键。</small>
+    <div id="scale"><i hidden id="needle"></i></div>
+    <output id="meter"></output>
+    <p>
+      <label for="trim">口型补偿　<span id="offset"></span></label>
+      <input type="range" id="trim" min="-30" max="30" value="0" />
+      <small>左降右升。绿区为目标音上下 6 音分。换音区再听听。</small>
+    </p>
+    <menu>
+      <button id="discard">放回去 · Esc</button><button id="equip" class="go">装上巴松</button>
+    </menu>
+  </dialog>
   <div id="intro">
     <article>
       <small>港湾剧院　／　夜场排练</small>

@@ -111,3 +111,46 @@ test('the moving rail interrupts sound once, a pre-emptive dip clears the same s
     assert.equal(cut, !duck)
   }
 })
+
+import { restore, voiceFor, standard, atBench } from '../src/theatre/reeds.js'
+test('reed intonation changes the actual call, audience reaction and attack', () => {
+  for (const raw of [null, '', '[]', '{"index":99,"trim":0}', '{"index":1,"trim":31}'])
+    assert.deepEqual(restore(raw), standard)
+  assert.equal(voiceFor(48, 1).m, 48)
+  assert.equal(voiceFor(48, 1, { index: 2, trim: 0 }).cents, -20)
+  assert.equal(voiceFor(60, 1, { index: 1, trim: -21 }).cents, 0)
+  for (const trim of [30, -6]) {
+    const w = theatre(),
+      r = rehearsal(ferry)
+    r.beat = 0
+    while (r.beat < 1.6) step(w, { pitch: 50, id: 5, setup: { index: 1, trim } }, r)
+    assert.equal(w.voices[0].m, trim === 30 ? 50.36 : 50)
+    assert.equal(w.voices[0].attack, 5)
+    assert.equal(r.answer > 0, trim === -6)
+    assert.equal(w.people[0].quality > 0, trim === -6)
+    for (let i = 0; i < 30; i++) step(w, { pitch: 50, id: 5, duck: true })
+    assert.equal(w.voices[0], null)
+  }
+})
+test('chair to workbench and back through the wing', () => {
+  const w = theatre()
+  function walk(x, z, goal) {
+    for (let i = 0; i < 1200; i++) {
+      if (Math.abs((x ? w.x : w.z) - goal) < 0.02) return
+      step(w, { x, z })
+    }
+    assert.fail('blocked ' + w.x + ',' + w.z)
+  }
+  walk(0, 1, 4.95)
+  walk(-1, 0, -10.4)
+  walk(0, -1, -10.5)
+  walk(1, 0, -7)
+  assert.ok(atBench(w))
+  walk(-1, 0, -10.4)
+  walk(0, 1, 4.95)
+  walk(1, 0, 0)
+  walk(0, -1, 4)
+  for (let i = 0; i < 150; i++) step(w, { sit: true })
+  assert.equal(w.stand, 0)
+  assert.equal(w.z, 3.2)
+})

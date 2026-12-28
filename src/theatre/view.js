@@ -1,3 +1,4 @@
+import { reedCase } from './cane.js'
 import * as T from 'three'
 import { musician, bassoon, trombone } from '../../public/stage.js'
 import { brass, floor } from './world.js'
@@ -24,6 +25,7 @@ export function renderer(canvas) {
     scene.add(l)
   }
   hall(scene)
+  const caseModels = reedCase(scene)
   const draw = cast(scene),
     b = musician(scene, 1, 0, 0, false),
     t = musician(scene, 0, brass.x, brass.z, false),
@@ -47,7 +49,7 @@ export function renderer(canvas) {
   const frustum = new T.Frustum(),
     projection = new T.Matrix4()
   let width, height
-  return ({ w, yaw, elevation, zoom, size }) => {
+  return ({ w, yaw, elevation, zoom, size, bench, selected }) => {
     if (width !== size[0] || height !== size[1]) {
       ;[width, height] = size
       engine.setPixelRatio(Math.min(size[2], software ? 850 / width : 1.5))
@@ -113,6 +115,16 @@ export function renderer(canvas) {
       cz,
     )
     camera.lookAt(w.x, w.y + 1.45, w.z)
+    caseModels.forEach((m, i) => {
+      m.visible = w.z < -6
+      m.position.y = 1.03 + (bench && i === selected ? 0.085 : 0)
+    })
+    b.p.visible = !bench
+    if (bench) {
+      const focus = -7 + (width > 900 ? 0.64 : 0)
+      camera.position.set(focus - 0.27, 2.18, -9.52)
+      camera.lookAt(focus, 1.26, -11.7)
+    }
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(
       projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),

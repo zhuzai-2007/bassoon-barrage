@@ -1,3 +1,4 @@
+import { voiceFor } from './reeds.js'
 import { perform, names } from './music.js'
 const clamp = (n, a, b) => Math.max(a, Math.min(n, b))
 /** @type {[string, number][][]} */
@@ -246,13 +247,14 @@ export function step(w, input, r = null) {
     }
     w.touch[i] = after[i] <= 0
   }
-  const pitch = w.duck < 0.1 && !w.shock ? input.pitch : 0
+  const voice = w.duck < 0.1 && !w.shock ? voiceFor(input.pitch, input.id, input.setup) : null
+  const pitch = voice?.m || 0
   if (r) perform(r, dt, pitch, !blocked(w, { x: 0, z: 6.2 }))
   w.beat = r ? r.beat + 4 : w.beat + dt * 1.6
   w.signal = r?.answer || 0
   w.voices = r ? [...r.voices] : []
   if (!r && input.test) w.voices[input.test.voice] = input.test
-  w.voices[0] = pitch ? { m: pitch, id: input.id } : null
+  w.voices[0] = voice
   if (w.voices[6]?.slide != null) {
     const n = w.voices[6]
     w.voices[6] = { ...n, m: n.m + 6 * (n.slide - w.slide) }
@@ -268,7 +270,7 @@ export function step(w, input, r = null) {
         a = w.people[i]
       if (distance < 19 + (i % 9) && !blocked(w, p)) {
         a.heard += dt
-        if (pitch === r.target.m) {
+        if (Math.abs(pitch - r.target.m) <= 0.35) {
           a.quality += dt
           a.reaction = w.time + 1.2
         }
