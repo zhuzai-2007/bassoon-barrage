@@ -35,12 +35,14 @@ export function cast(scene, software) {
     playKeys = keywork(instrument, software)
   scene.add(desk)
   instrument.scale.setScalar(0.79)
-  function draw(w, frustum, camera) {
+  function draw(w, frustum, camera, audition) {
     desk.visible = false
     begin()
     shadow(w.x, w.y, w.z, 1.42, 1.24)
     function person(i, seat, spectator) {
       const { x, z, name, voice } = seat
+      if (audition != null && voice !== audition && Math.hypot(camera.x - x, camera.z - z) < 1.55)
+        return
       if (!frustum.intersectsSphere({ center: { x, y: (seat.y || 0) + 1, z }, radius: 1.85 }))
         return
       const distant = software && Math.hypot(x - camera.x, z - camera.z) > 11
@@ -121,7 +123,12 @@ export function cast(scene, software) {
           join(coat, [d * 0.195, neck - 0.1, 0], [d * 0.23, hip + 0.12, 0.18], 0.107)
         return
       }
-      const blink = (w.time + i * 0.47) % 4.3 < 0.12 ? 0.14 : 1
+      const blink = Math.min(
+        1,
+        0.1 + Math.abs(((w.time + i * 0.47) % (3.9 + 0.073 * (i % 13))) - 0.1) * 10,
+      )
+      const engaged = !spectator && !!w.voices[voice]
+      const glance = engaged ? 0.003 : !spectator && w.lifts[voice] > 0.1 ? -0.022 : 0
       if (cheering) {
         face(0x681d2e, 0, -0.139, 0.26, 0.088, 0.039 + 0.014 * Math.sin(state.clap * 3), 0.019)
         face(paper, 0, -0.121, 0.274, 0.077, 0.014, 0.013)
@@ -131,7 +138,9 @@ export function cast(scene, software) {
         face(c, d * 0.299, -0.04, 0, 0.064, 0.081, 0.06)
         face(tone, d * 0.253, 0.108, 0.049, 0.085, style === 5 ? 0.26 : 0.136, 0.185)
         face(paper, d * 0.116, 0.01, 0.254, 0.084, 0.095 * blink, 0.043)
-        face(ink, d * 0.116, 0.01, 0.29, 0.043, 0.062 * blink, 0.021)
+        face(ink, d * 0.116, 0.01 + glance * blink, 0.29, 0.043, 0.062 * blink, 0.021)
+        if (!distant && blink > 0.6)
+          face(0xfff9d9, d * 0.116 + 0.012, 0.037 + glance, 0.308, 0.011, 0.012, 0.008)
         if (spectator && style === 5) face(gold, d * 0.317, -0.123, 0.01, 0.025, 0.045, 0.024)
         if (spectator && outfit === 4)
           ball(paper, d * 0.094, neck - 0.102, 0.188, 0.124, 0.047, 0.035, d * 0.52)
@@ -306,37 +315,106 @@ export function cast(scene, software) {
           playKeys(w.secondKeys, c)
         } else if (name === 'flute' || name === 'piccolo') {
           const l = name === 'flute' ? 0.83 : 0.54
-          pipe(silver, [-0.14, 0, 0], [l, 0, 0.18], 0.029)
-          for (let j = 0; j < 8; j++)
-            ball(
-              silver,
-              ...point(l * (0.2 + j * 0.1), 0.029, 0.05 + j * 0.017),
-              0.026,
-              0.022,
-              0.027,
-            )
-          grip([l * 0.78, 0, 0.14], [l * 0.2, 0, 0.05])
+          pipe(silver, [0.14, 0, -0.022], [-l, 0, 0.158], 0.029)
+          pipe(ink, [-0.08, 0.023, 0.05], [-l * 0.94, 0.023, 0.2], 0.008)
+          ball(silver, ...point(0, 0.009, 0), 0.052, 0.024, 0.041)
+          for (const t of [0.09, 0.46, 0.94])
+            pipe(gold, [-l * t, 0, 0.158 * t], [-l * t - 0.016, 0, 0.158 * t], 0.036)
+          for (let hand = 0; hand < 2; hand++) {
+            const mid = hand ? 0.232 : 0.75
+            hands[1 - hand] = point(-mid * l, 0.04, mid * 0.158 - 0.083)
+            for (let f = 0; f < 3; f++) {
+              const t = mid + (f - 1) * 0.099,
+                press = w.woodKeys[voice][f + (hand ? 0 : 3)]
+              const d = t * 0.158
+              const key = 0.046 - 0.013 * press
+              ball(silver, ...point(-l * t, key, d), 0.026, 0.013, 0.026)
+              if (!distant) {
+                const curl = [-l * t, key + 0.021 + 0.04 * (1 - press), d]
+                pipe(c, [-l * t, 0.108, d - 0.065], curl, 0.018)
+                ball(c, ...point(...curl), 0.02, 0.02, 0.02)
+              }
+            }
+          }
         } else if (['clarinet', 'bassClarinet', 'oboe'].includes(name) || name.endsWith('Sax')) {
           const sax = name.endsWith('Sax'),
-            length = name === 'bassClarinet' ? 1.11 : 0.83
-          pipe(ink, [0, 0, 0], [0.035, -0.135, 0.068], 0.02)
-          pipe(sax ? gold : ink, [0.035, -0.135, 0.068], [0.18, -length, 0.38], 0.046)
-          for (let j = 0; j < 9; j++) {
-            const t = j / 9
-            ball(
-              silver,
-              ...point(0.034 + t * 0.15, -0.145 - (length - 0.145) * t, 0.117 + t * 0.315),
-              0.024,
-              0.017,
-              0.017,
+            bass = name === 'bassClarinet'
+          const size = { altoSax: 0, tenorSax: 1, baritoneSax: 2 }[name] ?? 0
+          const length = sax ? 0.74 + 0.135 * size : bass ? 1.11 : name === 'oboe' ? 0.736 : 0.83
+          const crook = [0.035, -0.135, 0.068]
+          if (sax || bass) {
+            const metal = sax ? gold : silver
+            pipe(ink, [0, 0, 0], [0, -0.026, 0.066], 0.019)
+            pipe(metal, [0, -0.026, 0.066], [0.027, 0.004, 0.109], 0.019)
+            pipe(metal, [0.027, 0.004, 0.109], crook, 0.028)
+            if (size === 2) {
+              pipe(gold, [0.027, 0.004, 0.109], [0.137, 0.018, 0.159], 0.029)
+              pipe(gold, [0.137, 0.018, 0.159], [0.137, -0.111, 0.162], 0.029)
+              pipe(gold, [0.137, -0.111, 0.162], crook, 0.029)
+            }
+            for (const side of [-1, 1])
+              join(ink, [side * 0.14, neck, 0.109], point(0.076, -0.36, 0.13), 0.013)
+          } else {
+            pipe(
+              name === 'oboe' ? 0xffdd92 : ink,
+              [0, 0, 0],
+              [0, -0.063, 0.032],
+              name === 'oboe' ? 0.009 : 0.02,
             )
+            pipe(ink, [0, -0.063, 0.032], crook, 0.031)
           }
-          if (sax || name === 'bassClarinet') {
-            pipe(gold, [0.18, -length, 0.38], [0.18, -length, 0.59], 0.055)
-            pipe(gold, [0.18, -length, 0.59], [0.18, 0.23 - length, 0.6], 0.054)
-            bell(0.18, 0.27 - length, 0.61, 0.146, 0.36)
-          } else bell(0.18, -length, 0.38, 0.095, Math.PI - 0.39, ink)
-          grip([0.131, -length * 0.68, 0.273], [0.064, -length * 0.34, 0.156])
+          pipe(sax ? gold : ink, crook, [0.18, -length, 0.38], 0.046)
+          for (const t of [0.02, 0.42, 0.91]) {
+            const pos = (k) => [0.035 + 0.145 * k, -0.135 - (length - 0.135) * k, 0.068 + 0.312 * k]
+            pipe(sax ? 0xf5d481 : silver, pos(t), pos(t + 0.019), 0.052)
+          }
+          pipe(silver, [0.075, -0.14, 0.07], [0.22, -length, 0.38], 0.009)
+          for (let hand = 0; hand < 2; hand++) {
+            const mid = hand ? 0.34 : 0.68,
+              side = hand ? 1 : -1
+            const tube = (t) => (t * length - 0.135) / (length - 0.135)
+            const pos = (t) => [0.035 + 0.145 * tube(t), -t * length, 0.068 + 0.312 * tube(t)]
+            const [x, y, z] = pos(mid)
+            hands[1 - hand] = point(x + side * 0.091, y, z + 0.003)
+            for (let f = 0; f < 3; f++) {
+              const t = mid + (f - 1) * 0.073
+              const [a, b, d] = pos(t),
+                press = w.woodKeys[voice][f + (hand ? 0 : 3)]
+              const key = d + 0.064 - 0.015 * press
+              ball(silver, ...point(a, b, key), 0.031, 0.026, 0.012)
+              if (!distant) {
+                const tip = [a, b, key + 0.026 + 0.036 * (1 - press)]
+                pipe(c, [a + side * 0.089, b, d + 0.054], tip, 0.019)
+                ball(c, ...point(...tip), 0.021, 0.022, 0.019)
+              }
+            }
+          }
+          if (sax || bass) {
+            const metal = sax ? gold : silver,
+              radius = bass ? 0.097 : 0.111 + 0.013 * size
+            let last = [0.18, -length, 0.38]
+            for (let j = 1; j <= 6; j++) {
+              const a = (j * Math.PI) / 6
+              const next = [0.18, -length - radius * Math.sin(a), 0.38 + radius * (1 - Math.cos(a))]
+              pipe(metal, last, next, 0.048 + j * 0.002)
+              last = next
+            }
+            const height = bass ? 0.145 : 0.221 + 0.071 * size
+            pipe(metal, last, [0.18, height - length, last[2] + 0.037], 0.062)
+            if (sax) {
+              pipe(0xa25c26, [0.18, 0.103 - length, 0.342], [0.18, 0.103 - length, last[2]], 0.016)
+              for (const d of [0.045, 0.121])
+                ball(0xc78b38, ...point(0.24, d - length, last[2] + 0.01), 0.013, 0.03, 0.026)
+            }
+            bell(
+              0.18,
+              height - length + 0.064,
+              last[2] + 0.061,
+              bass ? 0.112 : 0.13 + size * 0.018,
+              0.39,
+              metal,
+            )
+          } else bell(0.18, -length, 0.38, name === 'oboe' ? 0.066 : 0.095, Math.PI - 0.39, ink)
         } else if (name.toLowerCase().includes('trombone')) {
           const extension = w.slides[voice] * 0.87
           pipe(silver, [0, 0, 0], [0, 0, 1.11 + extension], 0.021)
@@ -440,7 +518,14 @@ export function cast(scene, software) {
       }
       for (let j = 0; j < 2; j++) {
         const d = j ? -1 : 1,
-          elbow = [d * 0.31, neck - 0.44, 0.13]
+          elbow =
+            name === 'flute' || name === 'piccolo'
+              ? [
+                  d < 0 ? hands[j][0] - 0.019 : 0.225,
+                  neck - 0.247 - 0.22 * (1 - w.lifts[voice]),
+                  0.084,
+                ]
+              : [d * 0.31, neck - 0.44, 0.13]
         join(coat, [d * 0.185, neck - 0.1, 0.01], elbow, 0.099)
         ball(coat, ...elbow, 0.1, 0.102, 0.099)
         join(coat, elbow, hands[j], 0.081)

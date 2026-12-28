@@ -1,7 +1,8 @@
 import { chromium } from 'playwright'
 import { mkdir, readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
-import { auditions } from '../src/theatre/seating.js'
+import { newKeys, sixKeys } from '../src/theatre/woodwind.js'
+import { auditions, byVoice } from '../src/theatre/seating.js'
 import { bankFor, banks } from '../src/theatre/music.js'
 const browser = await chromium.launch({ executablePath: process.env.CHROME })
 try {
@@ -41,6 +42,36 @@ try {
     played.push(name)
   }
   assert.equal(played.length, 6)
+  for (const [voice, { pitch }] of auditions) {
+    const seat = byVoice[voice]
+    if (!newKeys(seat)) continue
+    const z = await page.locator('#stage').getAttribute('data-z')
+    await page.selectOption('#section', String(voice))
+    await page.keyboard.down('i')
+    const pads = async (m) => {
+      const bits = sixKeys(seat.instrument, m)
+        .toString(2)
+        .padStart(6, '0')
+        .split('')
+        .reverse()
+        .join('')
+      await page.waitForFunction(
+        (bits) => document.querySelector('canvas').dataset.pads === bits,
+        bits,
+        { timeout: 3000 },
+      )
+    }
+    await pads(pitch)
+    await page.waitForTimeout(470)
+    await page.screenshot({ path: 'test-results/keys-' + seat.instrument + '.png' })
+    await page.keyboard.press('ArrowUp')
+    await pads(pitch + 1)
+    await page.keyboard.press('ArrowDown')
+    await pads(pitch)
+    await page.keyboard.up('i')
+    await page.waitForFunction(() => !document.querySelector('canvas').dataset.pads)
+    assert.equal(await page.locator('#stage').getAttribute('data-z'), z)
+  }
   assert.deepEqual(errors, [])
   console.log(played.join(' · '))
 } finally {

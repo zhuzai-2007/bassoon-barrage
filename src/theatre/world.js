@@ -1,3 +1,4 @@
+import { keyMotion, newKeys } from './woodwind.js'
 import { overWater, sail, beacons } from './voyage.js'
 import { followTempo } from './conducting.js'
 import { lights, cueLights } from './lighting.js'
@@ -118,6 +119,7 @@ export function theatre() {
     gesture: 1,
     applause: 0,
     voices: [],
+    woodKeys: byVoice.map(newKeys),
     lifts: Array(seats.length).fill(0),
     wait: Array(seats.length).fill(0),
     people: audience.map((_, i) => listener(i)),
@@ -329,6 +331,7 @@ export function step(w, input, r = null) {
   answer(w, dt)
   for (let i = 1; i < seats.length; i++) {
     const n = w.voices[i]
+    if (w.woodKeys[i]) keyMotion(w.woodKeys[i], byVoice[i].instrument, n?.m ?? r?.prepare[i]?.m, dt)
     const target = n?.slide ?? r?.prepare[i]?.slide
     if (i === 6) w.slides[i] = w.slide
     else if (target != null) w.slides[i] = approach(w.slides[i], target, 1.7)

@@ -26,6 +26,7 @@ const $ = (id) => document.getElementById(id),
   world = theatre(),
   keys = new Set(),
   held = []
+let auditionOffset = 0
 let ctx,
   audio,
   room,
@@ -305,6 +306,18 @@ window.onkeydown = (e) => {
     return listenAt(moveSeat(selectedSeat, code))
   }
   if (shot === 6 && /^(Key[FP])$/.test(code)) switchView(0)
+  if (code === 'KeyI') auditionOffset = 0
+  if (
+    keys.has('KeyI') &&
+    !run &&
+    !world.tuning &&
+    world.woodKeys[+section.value] &&
+    (code === 'ArrowUp' || code === 'ArrowDown')
+  ) {
+    e.preventDefault()
+    auditionOffset = Math.max(-5, Math.min(5, auditionOffset + (code === 'ArrowUp' ? 1 : -1)))
+    return
+  }
   if (code === 'Digit9') return $('tour').click()
   if (code === 'Digit8') return $('lineup').click()
   if (code === 'KeyH') $('air').click()
@@ -508,6 +521,14 @@ function panel() {
   canvas.dataset.tuck = String(world.tuck)
   canvas.dataset.beat = String(run?.beat ?? '')
   if (!run) canvas.dataset.tempo = ''
+  const audition = +section.value
+  const keyDisplay = !run && !world.tuning && keys.has('KeyI') && world.woodKeys[audition]
+  $('audition').textContent = keyDisplay
+    ? '实音 ' + label(auditions.get(audition).pitch + auditionOffset) + ' · ↑↓ 半音'
+    : '按住 I 试音 · * 合成音色'
+  canvas.dataset.pads = keyDisplay
+    ? world.woodKeys[audition].map((n) => Math.round(n)).join('')
+    : ''
   canvas.dataset.pitch = String(world.voices[0]?.m || 0)
   canvas.dataset.voices = world.voices
     .map((n, i) => (n ? i : null))
@@ -683,6 +704,8 @@ function pulse() {
   }
   const key = held.at(-1),
     voice = +section.value
+  const demo = !run && !world.tuning && !world.voyage && keys.has('KeyI')
+  const pitch = auditions.get(voice).pitch + (world.woodKeys[voice] ? auditionOffset : 0)
   const input = {
     x:
       +(keys.has('KeyD') || keys.has('ArrowRight')) -
@@ -700,8 +723,7 @@ function pulse() {
     id: key?.id,
     duck: keys.has('Space'),
     sit: stepSeat || keys.has('KeyE'),
-    test:
-      !run && keys.has('KeyI') ? { voice, m: auditions.get(voice).pitch, id: 'test', at: 0 } : null,
+    test: demo ? { voice, m: pitch, id: 'test' + pitch, at: 0 } : null,
   }
   while (acc >= dt) {
     step(world, input, run)
@@ -736,6 +758,16 @@ function submitFrame() {
     sentAt = performance.now()
     worker.postMessage({
       shot,
+      audition:
+        !shot &&
+        !run &&
+        !world.tuning &&
+        !world.voyage &&
+        world.z < 18 &&
+        keys.has('KeyI') &&
+        world.woodKeys[+section.value]
+          ? +section.value
+          : null,
       bench: bench.open,
       selected: trial?.index,
       w: world,

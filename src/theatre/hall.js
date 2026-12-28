@@ -252,11 +252,20 @@ export function hall(scene, software) {
     ball(velvet, x, 0.91, z - 0.24, 0.27, 0.34, 0.075)
     for (const d of [-1, 1])
       for (const k of [-1, 1]) box(oak, x + d * 0.2, 0.24, z + k * 0.19, 0.05, 0.48, 0.05)
+  }
+  end()
+  return freeze()
+}
+export function stands(scene, software) {
+  const { put, freeze } = batch(scene, software)
+  const box = (...args) => put('box', ...args)
+  for (const seat of seats) {
+    if (seat.name === 'percussion') continue
+    const z = seat.z
     put('rod', ink, deskX(seat), 0.54, z + 0.66, 0.022, 1.08, 0.022)
     box(ink, deskX(seat), 1.12, z + 0.66, 0.59, 0.38, 0.04, -0.25)
     box(paper, deskX(seat), 1.13, z + 0.63, 0.52, 0.32, 0.012, -0.25)
   }
-  end()
   return freeze()
 }
 export function partition(scene, software) {

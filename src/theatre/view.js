@@ -1,3 +1,4 @@
+import { byVoice } from './seating.js'
 import { boardwalk } from './pier.js'
 import { stroke, curtainCall } from './conducting.js'
 import { stageShader } from './lighting.js'
@@ -10,7 +11,7 @@ import { reedCase } from './cane.js'
 import * as T from 'three'
 import { musician, bassoon, trombone } from '../../public/stage.js'
 import { brass, floor, elbowLocal } from './world.js'
-import { batch, hall, partition } from './hall.js'
+import { batch, hall, partition, stands } from './hall.js'
 import { cast } from './players.js'
 
 export function renderer(canvas, backend = 'auto') {
@@ -49,6 +50,9 @@ export function renderer(canvas, backend = 'auto') {
   boardwalk(planks.put, planks.line)
   const drawPier = planks.freeze()
   const drapes = batch(scene, software)
+  const racks = new T.Group()
+  architecture.add(racks)
+  const drawStands = stands(racks, software)
   const drawHall = hall(architecture, software)
   const drawFoyer = foyer(architecture, software),
     drawBoat = waterfront(scene, software)
@@ -78,7 +82,7 @@ export function renderer(canvas, backend = 'auto') {
   const frustum = new T.Frustum(),
     projection = new T.Matrix4()
   let width, height
-  return ({ w, yaw, elevation, zoom, size, bench, selected, host, shot = 0 }) => {
+  return ({ w, yaw, elevation, zoom, size, bench, selected, audition, host, shot = 0 }) => {
     const start = performance.now()
     if (width !== size[0] || height !== size[1]) {
       ;[width, height] = size
@@ -270,6 +274,15 @@ export function renderer(canvas, backend = 'auto') {
       camera.position.set(2.46 + drift, 2.63, 7.33 - drift)
       camera.lookAt(-0.97, 1.41, 3.77)
     }
+    if (audition != null && !host && !bench) {
+      const { x, z, name } = byVoice[audition]
+      const a = Math.atan2(-x, 6.2 - z)
+      const flute = name === 'flute' || name === 'piccolo'
+      const place = (u, y, v) =>
+        new V(x + u * Math.cos(a) + v * Math.sin(a), y, z + v * Math.cos(a) - u * Math.sin(a))
+      camera.position.copy(place(flute ? 0.69 : -0.84, 2.12, 1.85))
+      camera.lookAt(place(flute ? -0.33 : 0.02, flute ? 1.52 : 1.34, 0.42))
+    }
     const seat = ear(w)
     if (seat) {
       camera.position.set(seat.x, seat.y, seat.z)
@@ -297,6 +310,8 @@ export function renderer(canvas, backend = 'auto') {
     if (wall.visible) drawWall(frustum)
     pier.visible = !(w.voyage && w.z > 35.85 && camera.position.z < 35.8)
     if (pier.visible) drawPier(frustum)
+    racks.visible = audition == null
+    if (racks.visible) drawStands(frustum)
     drawHall(frustum)
     drapes.begin()
     if (w.drape > 0) {
@@ -320,7 +335,7 @@ export function renderer(canvas, backend = 'auto') {
     drapes.end()
     drawFoyer(frustum)
     drawBoat(w)
-    draw(w, frustum, camera.position)
+    draw(w, frustum, camera.position, audition)
     if (illuminate) illuminate(scene, w)
     else scene.userData.performance = w
     const prepared = performance.now()
