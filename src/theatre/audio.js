@@ -1,3 +1,4 @@
+import { localPlayer } from './tuning.js'
 import { sustain } from './sustain.js'
 import { byVoice } from './seating.js'
 import { blocked } from './world.js'
@@ -102,7 +103,7 @@ export function mix(audio, world, run, yaw) {
       audio.stop(i)
       continue
     }
-    const s = byVoice[i],
+    const s = localPlayer(world, i) ?? byVoice[i],
       dx = s.x - world.x,
       dz = s.z - world.z,
       d = Math.hypot(dx, dz)

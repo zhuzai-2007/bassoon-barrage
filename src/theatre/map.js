@@ -1,3 +1,4 @@
+import { stations } from './tuning.js'
 import { seats, audience, solo, brass, stool } from './world.js'
 export function drawMap(canvas, w) {
   const c = canvas.getContext('2d')
@@ -37,7 +38,7 @@ export function drawMap(canvas, w) {
   for (const x of [-12, 8.7]) rect(x, 6.3, 3.3, 1.1, '#301c28')
   dot(stool, 4, green)
   label('哨片台', -7, -9.3, gold)
-  label('后台', 3, -10)
+  label('后台', w.tuning ? 0 : 3, -10)
   label('W  ↑', 0, -15.2, gold)
   label('巴松席', -1, 5.2, green)
   label('合排凳', 6.3, 0.5, green)
@@ -47,16 +48,22 @@ export function drawMap(canvas, w) {
   label('临港前厅', 0, 21.6)
   for (const x of [-5, 5]) {
     rect(x - 1.55, 23, 3.1, 0.6, gold)
-    label(x < 0 ? '小满' : '老秦', x, 26.2, gold)
+    if (!w.tuning) label(x < 0 ? '小满' : '老秦', x, 26.2, gold)
   }
   label('S  ↓', 0, 29, gold)
   label('A', -13.4, 1.5, gold)
   label('D', 13.4, 1.5, gold)
+  if (w.tuning)
+    stations.forEach((s, i) => {
+      const col = w.tuning.solved[i] ? green : gold
+      dot(s, 5, col)
+      label((w.tuning.solved[i] ? '✓ ' : '') + s.title, s.x + (s.x > 0 ? 3 : -3), s.z + 0.6, col)
+    })
   dot(w, 7, '#191221')
   dot(w, 5, paper)
   c.strokeStyle = paper
   c.beginPath()
   c.arc(X(w.x), Y(w.z), 9 + 1.4 * Math.sin(w.time * 4), 0, Math.PI * 2)
   c.stroke()
-  label('白点是你　·　靠近柜台按 F 交谈', 0, 32)
+  label(w.tuning ? '白点是你　·　金点是热身中的乐手' : '白点是你　·　靠近柜台按 F 交谈', 0, 32)
 }

@@ -1,3 +1,4 @@
+import { localPlayer, stations, stationIndex, holdTime } from './tuning.js'
 import { Group, Vector3 } from 'three'
 import { bassoon } from '../../public/stage.js'
 import { palms, keywork } from './keywork.js'
@@ -45,14 +46,19 @@ export function cast(scene, software) {
       const distant = software && Math.hypot(x - camera.x, z - camera.z) > 11
       const { hair: tone, skin: c, suit, style, h, outfit, accent } = looks[i],
         coat = seat.coat ?? (spectator ? suit : i % 2 ? 0x1b3542 : 0x222038)
-      const angle = seat.coat
-        ? Math.PI + Math.atan2(x, 6)
-        : spectator
-          ? Math.PI
-          : Math.atan2(-x, 6.2 - z)
+      const angle = seat.standing
+        ? stationIndex(w) === stations.indexOf(seat)
+          ? Math.atan2(w.x - x, w.z - z)
+          : seat.angle
+        : seat.coat
+          ? Math.PI + Math.atan2(x, 6)
+          : spectator
+            ? Math.PI
+            : Math.atan2(-x, 6.2 - z)
       const ca = Math.cos(angle),
         sa = Math.sin(angle),
         y = seat.y || 0
+      if (seat.standing) shadow(x, y, z, 1.5, 1.3)
       const rise = spectator ? w.people[i].rise : 0
       const scale = spectator ? 0.8 : 1.06
       const at = (a, b, d) => [
@@ -71,7 +77,8 @@ export function cast(scene, software) {
         ? Math.max(-1.17, Math.min(1.17, Math.atan2(x - w.x, z - w.z)))
         : (spectator ? 0.76 * Math.atan2(x, z - 3.2) : 0) + 0.08 * Math.sin(w.time + i)
       const percussion = name === 'percussion',
-        hip = seat.coat || percussion ? 0.99 : spectator ? 0.72 + 0.345 * rise : 0.6
+        hip =
+          seat.coat || seat.standing || percussion ? 0.99 : spectator ? 0.72 + 0.345 * rise : 0.6
       const neck = hip + 0.71 * h,
         cy =
           neck +
@@ -160,8 +167,8 @@ export function cast(scene, software) {
           )
         const k = [
           d * 0.136,
-          seat.coat ? 0.53 : hip - 0.51 * rise,
-          seat.coat || percussion ? 0.09 : 0.364 - 0.23 * rise,
+          seat.standing || seat.coat ? 0.53 : hip - 0.51 * rise,
+          seat.standing || seat.coat || percussion ? 0.09 : 0.364 - 0.23 * rise,
         ]
         join(ink, [d * 0.136, hip, 0], k, 0.11)
         join(ink, k, [d * 0.14, 0.12, k[2] + 0.03], 0.09)
@@ -382,10 +389,31 @@ export function cast(scene, software) {
         if (name !== 'bassoon') ball(c, ...hands[j], 0.082, 0.091, 0.076)
       }
     }
+    if (w.tuning) {
+      const near = stationIndex(w)
+      stations.forEach((s, i) => {
+        const level = w.tuning.solved[i] ? 1 : near === i ? w.tuning.hold / holdTime : 0
+        for (let j = 0; j < 32; j++) {
+          const a = (j * Math.PI) / 16
+          put(
+            'box',
+            j < 32 * level ? 0x60ffd0 : near === i ? paper : gold,
+            s.x + 0.61 * Math.sin(a),
+            s.y + 0.026,
+            s.z + 0.61 * Math.cos(a),
+            0.1,
+            0.016,
+            0.038,
+            0,
+            a,
+          )
+        }
+      })
+    }
     hosts.forEach((p, i) => person(142 + i, p, false))
     audience.forEach((p, i) => person(i, p, true))
     seats.forEach((p, i) => {
-      if (p.voice !== 0 && p.voice !== 6) person(i + 96, p, false)
+      if (p.voice !== 0 && p.voice !== 6) person(i + 96, localPlayer(w, p.voice) ?? p, false)
     })
     end()
   }

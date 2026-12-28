@@ -1,3 +1,5 @@
+import { startTour, nearbyPlayer } from './tuning.js'
+import { tuner } from './tuner.js'
 import { changePlan, editDesks } from './desks.js'
 import { dynamics } from './technique.js'
 import { soundscape } from './soundscape.js'
@@ -55,7 +57,7 @@ parts.onclose = () => {
   canvas.focus()
 }
 $('lineup').onclick = () => {
-  if (!audio || paused) return
+  if (!audio || paused || world.tuning) return
   if (run) {
     changePlan(run)
     canvas.focus()
@@ -105,6 +107,10 @@ request.onclose = () => {
   canvas.focus()
 }
 function facing() {
+  if (world.tuning?.still > 0.22 && !world.tuning.manual && !shot) {
+    const s = nearbyPlayer(world)
+    return Math.atan2(world.z - s.z, s.x - world.x) - 0.21
+  }
   const t = Math.max(0, Math.min(1, (world.z - 11) / 5))
   return yaw + (Math.PI - 0.49) * t * t * (3 - 2 * t)
 }
@@ -173,7 +179,7 @@ function pause() {
 $('pause').onclick = pause
 window.onblur = () => {
   clear()
-  if ((run || world.z > 16) && !paused) {
+  if ((run || world.tuning || world.z > 16) && !paused) {
     if (request.open) request.close()
     pause()
   }
@@ -184,10 +190,36 @@ document.onvisibilitychange = () => {
   if (document.hidden && audio && !paused) pause()
 }
 const map = /** @type {HTMLCanvasElement} */ ($('map'))
+$('listenOnly').onclick = () => {
+  if (world.tuning && !paused) world.tuning.ear = !world.tuning.ear
+  canvas.focus()
+}
+$('tourMap').onclick = () => $('guide').click()
 $('guide').onclick = () => {
   map.hidden = !map.hidden
   $('guide').textContent = map.hidden ? '剧院平面图 · P' : '收起平面图 · P'
   canvas.focus()
+}
+$('tour').onclick = () => {
+  if (!audio || run || paused) return
+  clear()
+  switchView(0)
+  if (world.tuning) world.tuning = null
+  else if (!startTour(world)) {
+    world.message = '请先给热身的乐手让出一点位置。'
+    world.until = world.time + 3
+    return
+  }
+  world.until = 0
+  $('review').hidden = true
+  const active = !!world.tuning
+  document.body.classList.toggle('onTour', active)
+  $('tour').textContent = active ? '结束巡音 · 9' : '巡场校音 · 9'
+  $('tour').setAttribute('aria-pressed', String(active))
+  $('soundcheck').hidden = !active
+  options.disabled = active
+  $('rehearsal').toggleAttribute('disabled', active)
+  if (!map.hidden) $('guide').click()
 }
 const views = ['跟随', '全景', '指挥', '打击乐', '观众席']
 function switchView(n) {
@@ -222,6 +254,7 @@ window.onkeydown = (e) => {
   }
   if (paused || e.repeat) return
   if (code === 'Space') e.preventDefault()
+  if (code === 'Digit9') return $('tour').click()
   if (code === 'Digit8') return $('lineup').click()
   if (code === 'KeyH') $('air').click()
   if (code === 'KeyY') $('level').click()
@@ -231,6 +264,8 @@ window.onkeydown = (e) => {
   if (code === 'KeyP' && !run) $('guide').click()
   if (code === 'KeyE' && !keys.size) stepSeat = true
   keys.add(code)
+  if (world.tuning && code === 'KeyF') return
+  if (world.tuning && code === 'KeyT') return $('listenOnly').click()
   if (code === 'KeyF' && !run && nearby(world)) return showRequest(nearby(world))
   if (code === 'KeyF' && atBench(world) && !run) {
     selectReed(equipped.index, equipped.trim)
@@ -250,6 +285,7 @@ window.onkeyup = (e) => {
 }
 canvas.onpointerdown = (e) => {
   if (shot) switchView(0)
+  if (world.tuning) world.tuning.manual = true
   drag = [e.clientX, e.clientY]
   canvas.setPointerCapture(e.pointerId)
 }
@@ -261,6 +297,7 @@ canvas.onpointermove = (e) => {
 }
 canvas.onpointerup = canvas.onpointercancel = () => (drag = null)
 canvas.onwheel = (e) => {
+  if (world.tuning) world.tuning.manual = true
   zoom = Math.max(3.8, Math.min(12, zoom + e.deltaY * 0.006))
 }
 function finish() {
@@ -322,6 +359,8 @@ $('rehearsal').onclick = () => {
   canvas.focus()
 }
 function panel() {
+  tuner(world)
+  $('tour').hidden = !!run
   const air = world.breath
   $('lineup').hidden = !!run && !run.score.band
   const plan = run?.nextPlan || 0
@@ -545,6 +584,8 @@ function pulse() {
       Number(keys.has('KeyW') || keys.has('ArrowUp')),
     breath: breath && !trial,
     dynamic: trial ? 1 : dynamic,
+    tune: Number(keys.has('KeyR')) - Number(keys.has('KeyQ')),
+    lip: Number(keys.has('BracketRight')) - Number(keys.has('BracketLeft')),
     setup: trial || equipped,
     pitch: key?.pitch,
     id: key?.id,

@@ -1,3 +1,12 @@
+import {
+  stations,
+  clearance,
+  answer,
+  distance,
+  practiceTones,
+  tuningInput,
+  measure,
+} from './tuning.js'
 import { phrase, technique, moveKeys } from './technique.js'
 import { hosts, observe, restoreTickets } from './requests.js'
 import { listener, feedback, curtain } from './listeners.js'
@@ -36,7 +45,8 @@ const walls = [
   [-6.5, -0.52, 8.57, 14.11],
   [0.52, 6.5, 8.57, 14.11],
 ]
-function open(x, z, home, sharing) {
+function open(x, z, home, sharing, tuning) {
+  if (tuning && stations.some((s) => distance({ x, z }, s) < clearance)) return false
   if (!sharing && Math.hypot(x - stool.x, z - stool.z) < 0.43) return false
   if (Math.abs(x) > 11 || z < -13.2 || z > 29.35) return false
   for (const [l, r, b, f] of walls)
@@ -60,6 +70,7 @@ export function blocked(p, q) {
 export const dt = 1 / 120
 export function theatre() {
   return {
+    tuning: null,
     secondKeys: Array(10).fill(0),
     breath: technique(),
     tickets: restoreTickets(null),
@@ -200,11 +211,11 @@ export function step(w, input, r = null) {
     w.yaw += clamp(Math.atan2(Math.sin(delta), Math.cos(delta)), -0.067, 0.067)
     const dx = (x / len) * dt * 2.4,
       dz = (z / len) * dt * 2.4
-    if (open(w.x + dx, w.z, w.home, w.sharing)) {
+    if (open(w.x + dx, w.z, w.home, w.sharing, w.tuning)) {
       w.x += dx
       w.walk = !!dx
     }
-    if (open(w.x, w.z + dz, w.home, w.sharing)) {
+    if (open(w.x, w.z + dz, w.home, w.sharing, w.tuning)) {
       w.z += dz
       w.walk ||= !!dz
     }
@@ -253,12 +264,19 @@ export function step(w, input, r = null) {
     }
     w.touch[i] = after[i] <= 0
   }
+  if (r) w.tuning = null
+  tuningInput(w, input, dt)
   const voice = phrase(
     w.breath,
     w.duck < 0.1 && !w.shock ? voiceFor(input.pitch, input.id, input.setup) : null,
     input,
     dt,
   )
+  if (voice && w.tuning) {
+    voice.note = input.pitch
+    voice.m += w.tuning.trim / 100
+    voice.cents += w.tuning.trim
+  }
   const pitch = voice?.m || 0
   if (r && !r.listening) {
     r.listening = true
@@ -283,8 +301,10 @@ export function step(w, input, r = null) {
   w.gesture = approach(w.gesture, r?.answer ? r.reply : 1, 2.5)
   const oldVoices = w.voices
   w.voices = r ? [...r.voices] : []
-  if (!r && input.test) w.voices[input.test.voice] = input.test
+  practiceTones(w)
+  if (!r && !w.tuning && input.test) w.voices[input.test.voice] = input.test
   w.voices[0] = voice
+  answer(w, dt)
   for (let i = 1; i < seats.length; i++) {
     const n = w.voices[i]
     const target = n?.slide ?? r?.prepare[i]?.slide
@@ -305,6 +325,7 @@ export function step(w, input, r = null) {
   }
   moveKeys(w.secondKeys, w.voices[second.voice]?.m, dt)
   if (r) observe(w, r)
+  else measure(w, dt)
   if (r?.target)
     audience.forEach((p, i) => {
       const distance = Math.hypot(w.x - p.x, w.z - p.z),

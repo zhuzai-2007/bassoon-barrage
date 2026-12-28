@@ -1,3 +1,4 @@
+import { nearbyPlayer } from './tuning.js'
 import { keywork, palms } from './keywork.js'
 import { foyer, waterfront } from './foyer.js'
 import { rasterizer, needsCPU } from './raster.js'
@@ -192,6 +193,18 @@ export function renderer(canvas, backend = 'auto') {
       cz,
     )
     camera.lookAt(w.x + 0.2 * close, w.y + 1.45 + 0.26 * close, w.z - 0.24 * close)
+    if (!shot && w.tuning?.still > 0.22 && !w.tuning.manual) {
+      const s = nearbyPlayer(w)
+      const x = (w.x + s.x) / 2,
+        z = (w.z + s.z) / 2
+      const radius = 4.35
+      camera.position.set(
+        x + radius * Math.sin(yaw),
+        w.y + 2.26,
+        T.MathUtils.clamp(z + radius * Math.cos(yaw), -13.4, 29.55),
+      )
+      camera.lookAt(x, w.y + 1.65, z)
+    }
     caseModels.forEach((m, i) => {
       m.visible = w.z < -6
       m.position.y = 1.03 + (bench && i === selected ? 0.085 : 0)

@@ -492,6 +492,109 @@
         top: 138px;
       }
     }
+    body.onTour :is(section, #lineup, #programme, #rehearsal) {
+      display: none;
+    }
+    body.onTour #controls {
+      top: 16px;
+      right: 16px;
+      left: auto;
+      bottom: auto;
+    }
+    body.onTour #msg {
+      top: 92px;
+      max-width: min(440px, 45vw);
+    }
+    #soundcheck {
+      position: fixed;
+      bottom: 18px;
+      left: 18px;
+      width: min(408px, 53vw);
+      padding: 18px 20px;
+      background: linear-gradient(130deg, #0d222cf7, #131520ed);
+      border: 1px solid #c9a57190;
+      border-radius: 10px;
+      color: #fff2cf;
+      box-shadow: 0 8px 34px #0d071963;
+    }
+    #soundcheck p {
+      margin: 8px 0;
+      font-size: 14px;
+    }
+    #soundcheck strong {
+      font: 600 22px serif;
+    }
+    #soundcheck nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-variant-numeric: tabular-nums;
+      font-size: 13px;
+    }
+    #soundcheck button {
+      font-size: 13px;
+      padding: 3px 10px;
+    }
+    #tourCount,
+    #myTone {
+      color: #77e5d2;
+    }
+    #theirTone {
+      color: #ffd28a;
+    }
+    #places {
+      display: block;
+      margin-top: 8px;
+      color: #d6c99f;
+      font-size: 12px;
+    }
+    #dial {
+      position: relative;
+      height: 38px;
+      margin: 13px 0 8px;
+      background:
+        repeating-linear-gradient(90deg, #fff4 0 1px, transparent 1px 5%) left center/100% 12px
+          no-repeat,
+        linear-gradient(90deg, #13222e 45%, #245854 45% 55%, #13222e 55%);
+      border-block: 1px solid #90a7ac44;
+    }
+    #dial:before {
+      content: '';
+      position: absolute;
+      left: 50%;
+      height: 100%;
+      width: 1px;
+      background: white;
+    }
+    #dial i {
+      position: absolute;
+      width: 4px;
+      height: 22px;
+      transform: translateX(-50%);
+      border-radius: 4px;
+      background: #77e5d2;
+    }
+    #dial #theirs {
+      bottom: 0;
+      background: #ffd28a;
+    }
+    #steady {
+      height: 3px;
+      background: #77e5d2;
+      margin: 9px 0;
+    }
+    #soundcheck #tourTip {
+      min-height: 3em;
+      color: #fff0d4;
+    }
+    @media (max-width: 860px) {
+      body.onTour #controls {
+        top: 80px;
+      }
+      body.onTour #msg {
+        top: 134px;
+      }
+    }
   </style>
   <canvas id="stage" tabindex="0"></canvas>
   <header>
@@ -501,6 +604,7 @@
     ><button id="shot">跟随 · O</button>
   </header>
   <div id="controls">
+    <button id="tour">巡场校音 · 9</button>
     <button id="lineup">潮线分排 · 8</button>
     <button id="detail">巴松特写 · U</button>
     <button id="air" title="排练前切换。吹奏会消耗气息，松开音键吸气。">换气关 · H</button>
@@ -508,6 +612,20 @@
     <div id="lungs" hidden>
       <span id="breathe"></span>
       <div><i id="reserve"></i></div>
+    </div>
+  </div>
+  <div id="soundcheck" hidden>
+    <nav>
+      <strong id="station"></strong><b id="tourCount"></b><button id="tourMap">地图 · P</button>
+    </nav>
+    <span id="places"></span>
+    <p id="tourTip"></p>
+    <div id="pitchPanel">
+      <button id="listenOnly" aria-pressed="false">藏起对方的针 · T</button>
+      <nav><span id="myTone"></span><span id="beating"></span><span id="theirTone"></span></nav>
+      <div id="dial"><i hidden id="mine"></i><i hidden id="theirs"></i></div>
+      <div id="steady"></div>
+      <small>6 吹奏　[ / ] 调巴松　Q / R 调对方　左降右升</small>
     </div>
   </div>
   <section>
