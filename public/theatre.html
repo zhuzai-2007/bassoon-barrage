@@ -207,7 +207,11 @@
     #msg:empty {
       display: none;
     }
+    body.crowd section {
+      display: none;
+    }
     #review button {
+      pointer-events: auto;
       margin-left: 12px;
     }
     #section {
@@ -358,7 +362,10 @@
     <div id="strip"></div>
     <small id="help"></small>
   </footer>
-  <aside hidden id="review"><span id="report"></span><button id="dismiss">收起</button></aside>
+  <aside hidden id="review">
+    <span id="report"></span><button id="salute" hidden>看观众</button
+    ><button id="dismiss">收起</button>
+  </aside>
   <div id="msg"></div>
   <dialog id="request" aria-labelledby="title">
     <small id="who"></small>

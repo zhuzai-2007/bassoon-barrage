@@ -103,3 +103,25 @@ test('applause has staggered contacts, fades, and cannot carry into a silent tak
   assert.ok(w.people.every((a) => a.quality === 0 && a.heard === 0 && a.exposure > 0))
   assert.equal(count(), 0)
 })
+
+test('standing ovation responds to individual thresholds and neighbours within the same seating block', () => {
+  const w = theatre()
+  play(w, ferry, Array(8).fill(3))
+  for (let i = 0; i < 220; i++) step(w, {})
+  assert.ok(w.people.every((a) => a.applauded))
+  assert.ok(w.people.filter((a) => a.kind === 1).every((a) => !a.stood))
+  assert.ok(w.people.some((a) => a.kind === 3 && a.stood))
+  for (let i = 0; i < 220; i++) step(w, {})
+  assert.ok(w.people.every((a) => a.rise === 0 && a.applauded))
+})
+
+test('a regular cannot take a standing cue across the aisle', () => {
+  const w = theatre()
+  play(w, ferry, Array(8).fill(3))
+  for (const a of w.people) a.kind = 1
+  w.people[7].kind = 0
+  w.people[6].kind = w.people[8].kind = 3
+  for (let i = 0; i < 260; i++) step(w, {})
+  assert.ok(w.people[6].stood && w.people[7].stood)
+  assert.equal(w.people[8].stood, false)
+})

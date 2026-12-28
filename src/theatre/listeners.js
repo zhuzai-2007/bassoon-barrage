@@ -39,6 +39,9 @@ export function listener(i) {
     heard: 0,
     exposure: 0,
     clap: -1,
+    rise: 0,
+    stood: false,
+    applauded: false,
     attention: 0,
     reaction: 0,
   }
@@ -50,11 +53,20 @@ export function feedback(a) {
       ? elbow
       : a.hit
         ? '刚才那一下，我跟着你一起低头了。'
-        : a.heard > 0.2
-          ? a.quality / a.heard > 0.65
-            ? good
-            : rough
-          : idle
+        : a.stood
+          ? [
+              '老师说坐稳了听。刚才那句害我站了起来。',
+              '',
+              '我还在拍，旁边的人已经问我在哪儿学巴松了。',
+              '我平常都坐着听安可。今天破例。',
+            ][a.kind]
+          : a.exposure > 1 && a.heard < a.exposure * 0.38
+            ? '我听清了几声，后面怎么没跟上？'
+            : a.heard > 0.2
+              ? a.quality / a.heard > 0.65
+                ? good
+                : rough
+              : idle
   return role + '　「' + text + '」'
 }
 export function startle(a, time) {
@@ -73,4 +85,22 @@ export function applausePhase(a, i, seconds) {
   )
     return -1
   return elapsed * (2.46 + ((i * 13) % 23) * 0.052)
+}
+
+// A student or first-time visitor can lead a standing ovation. Regulars wait
+// for a neighbour in their block. Never link the two sides of the aisle.
+export function curtain(people, seconds, dt) {
+  for (const [i, a] of people.entries()) a.clap = applausePhase(a, i, seconds)
+  const up = people.map((a) => a.rise > 0.46)
+  for (const [i, a] of people.entries()) {
+    const left = i % 8 !== 0 && up[i - 1],
+      right = i % 8 !== 7 && up[i + 1]
+    const inspired = a.kind === 0 || a.kind === 2 || left || right
+    const willing =
+      a.kind !== 1 && a.exposure >= 2 && a.quality / a.exposure >= [0.94, 1, 0.84, 0.89][a.kind]
+    const target = seconds < 2.62 && a.clap > 1 && inspired && willing
+    a.rise = Math.max(0, Math.min(1, a.rise + dt * (target ? 2.36 : -1.86)))
+    a.stood ||= a.rise === 1
+    a.applauded ||= a.clap >= 0
+  }
 }

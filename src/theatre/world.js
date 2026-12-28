@@ -1,5 +1,5 @@
 import { hosts, observe, restoreTickets } from './requests.js'
-import { listener, feedback, applausePhase } from './listeners.js'
+import { listener, feedback, curtain } from './listeners.js'
 import { voiceFor } from './reeds.js'
 import { perform } from './music.js'
 const clamp = (n, a, b) => Math.max(a, Math.min(n, b))
@@ -252,7 +252,16 @@ export function step(w, input, r = null) {
   if (r && !r.listening) {
     r.listening = true
     w.applause = 0
-    for (const a of w.people) Object.assign(a, { quality: 0, heard: 0, exposure: 0, clap: -1 })
+    for (const a of w.people)
+      Object.assign(a, {
+        quality: 0,
+        heard: 0,
+        exposure: 0,
+        clap: -1,
+        rise: 0,
+        stood: false,
+        applauded: false,
+      })
   }
   if (r) perform(r, dt, pitch, !blocked(w, { x: 0, z: 6.2 }))
   if (r && r.beat >= r.score.beats && r.right > 0) w.applause = w.time + 3.4
@@ -297,9 +306,7 @@ export function step(w, input, r = null) {
       }
     })
   if (w.applause) {
-    w.people.forEach((a, i) => {
-      a.clap = applausePhase(a, i, w.time - w.applause + 3.4)
-    })
+    curtain(w.people, w.time - w.applause + 3.4, dt)
     if (w.time >= w.applause) w.applause = 0
   }
 }

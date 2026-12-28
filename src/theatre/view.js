@@ -190,6 +190,9 @@ export function renderer(canvas, backend = 'auto') {
     } else if (shot === 3) {
       camera.position.set(0.08, 4.45, -1.84)
       camera.lookAt(0, 1.67, -5.4)
+    } else if (shot === 4) {
+      camera.position.set(3.6, 3.28, 5.21)
+      camera.lookAt(0.46, 1.35, 10.26)
     }
     if (host) {
       b.p.visible = false

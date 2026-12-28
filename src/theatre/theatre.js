@@ -166,8 +166,9 @@ $('guide').onclick = () => {
   $('guide').textContent = map.hidden ? '剧院平面图 · P' : '收起平面图 · P'
   canvas.focus()
 }
-const views = ['跟随', '全景', '指挥', '打击乐']
+const views = ['跟随', '全景', '指挥', '打击乐', '观众席']
 function switchView(n) {
+  document.body.classList.toggle('crowd', n === 4)
   shot = n
   $('shot').textContent = views[n] + ' · O'
   canvas.focus()
@@ -244,6 +245,7 @@ function finish() {
     (world.elbows > run.startElbows
       ? ' · 右肘抢拍 ' + (world.elbows - run.startElbows) + ' 次'
       : '')
+  $('salute').hidden = run.beat < score.beats
   run = null
   options.disabled = section.disabled = false
   $('desk').hidden = true
@@ -251,6 +253,7 @@ function finish() {
   $('rehearsal').textContent = '开始排练'
   clear()
 }
+$('salute').onclick = () => switchView(4)
 $('dismiss').onclick = () => {
   $('review').hidden = true
   canvas.focus()
@@ -319,6 +322,11 @@ function panel() {
   canvas.dataset.z = String(world.z)
   if (!run) {
     $('place').parentElement.classList.toggle('harbour', world.z > 18)
+    if (!$('salute').hidden && !$('review').hidden) {
+      const claps = world.people.filter((a) => a.applauded).length
+      const rises = world.people.filter((a) => a.stood).length
+      $('salute').textContent = '看观众 · ' + claps + ' 鼓掌 / ' + rises + ' 起立'
+    }
     const h = nearby(world)
     const route = h
       ? 'F 交谈 · ' + h.person
