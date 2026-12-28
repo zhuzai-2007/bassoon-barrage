@@ -1,4 +1,5 @@
-import { listener, feedback } from './listeners.js'
+import { hosts, observe, restoreTickets } from './requests.js'
+import { listener, feedback, applausePhase } from './listeners.js'
 import { voiceFor } from './reeds.js'
 import { perform } from './music.js'
 const clamp = (n, a, b) => Math.max(a, Math.min(n, b))
@@ -18,6 +19,12 @@ export const audience = Array.from({ length: 96 }, (_, i) => ({
 }))
 export const floor = (z) => clamp(Math.floor((z - 8.525) / 0.95), 0, 5) * 0.17
 const walls = [
+  [-12, -1.75, 17.8, 18.2],
+  [1.75, 12, 17.8, 18.2],
+  ...hosts.flatMap(({ x, z }) => [
+    [x - 1.54, x + 1.54, z - 1.02, z - 0.44],
+    [x - 0.39, x + 0.39, z - 0.39, z + 0.39],
+  ]),
   [-9.6, 9.6, -7.5, -7],
   [-8.6, -5.4, -12.15, -11.25],
   [4.7, 9.4, -14, -13.2],
@@ -29,7 +36,7 @@ const walls = [
 ]
 function open(x, z, home, sharing) {
   if (!sharing && Math.hypot(x - stool.x, z - stool.z) < 0.43) return false
-  if (Math.abs(x) > 11 || z < -13.2 || z > 17.15) return false
+  if (Math.abs(x) > 11 || z < -13.2 || z > 29.35) return false
   for (const [l, r, b, f] of walls)
     if (x > l - 0.27 && x < r + 0.27 && z > b - 0.27 && z < f + 0.27) return false
   for (const s of seats) {
@@ -43,12 +50,15 @@ function open(x, z, home, sharing) {
   return true
 }
 export function blocked(p, q) {
+  const door = (18 - p.z) / (q.z - p.z)
+  if (door > 0 && door < 1 && Math.abs(p.x + door * (q.x - p.x)) > 1.75) return true
   const t = (-7.25 - p.z) / (q.z - p.z)
   return t > 0 && t < 1 && Math.abs(p.x + t * (q.x - p.x)) < 9.6
 }
 export const dt = 1 / 120
 export function theatre() {
   return {
+    tickets: restoreTickets(null),
     time: 0,
     x: solo.x,
     z: solo.z,
@@ -90,6 +100,7 @@ function say(w, s) {
   w.until = w.time + 4
 }
 export function interact(w) {
+  if (w.z > 15) return say(w, '前厅 · 排练结束后，靠近柜台按 F 交谈。')
   if (w.z < 7.5) {
     if (Math.hypot(brass.x - w.x, brass.z - w.z) > 2.4 || blocked(w, brass))
       return say(w, '靠近长号手，再商量留出空间。')
@@ -238,6 +249,11 @@ export function step(w, input, r = null) {
   }
   const voice = w.duck < 0.1 && !w.shock ? voiceFor(input.pitch, input.id, input.setup) : null
   const pitch = voice?.m || 0
+  if (r && !r.listening) {
+    r.listening = true
+    w.applause = 0
+    for (const a of w.people) Object.assign(a, { quality: 0, heard: 0, exposure: 0, clap: -1 })
+  }
   if (r) perform(r, dt, pitch, !blocked(w, { x: 0, z: 6.2 }))
   if (r && r.beat >= r.score.beats && r.right > 0) w.applause = w.time + 3.4
   if (r && r.beat < 0) w.applause = 0
@@ -265,11 +281,14 @@ export function step(w, input, r = null) {
     w.lifts[i] = approach(w.lifts[i], w.time < w.wait[i] ? 1 : 0, 4)
     if (i !== 6 && w.lifts[i] < 0.99) w.voices[i] = null
   }
-  if (pitch && r?.target)
+  if (r) observe(w, r)
+  if (r?.target)
     audience.forEach((p, i) => {
       const distance = Math.hypot(w.x - p.x, w.z - p.z),
         a = w.people[i]
       if (distance < 19 + (i % 9) && !blocked(w, p)) {
+        a.exposure += dt
+        if (!pitch) return
         a.heard += dt
         if (Math.abs(pitch - r.target.m) <= 0.35) {
           a.quality += dt
@@ -277,4 +296,10 @@ export function step(w, input, r = null) {
         }
       }
     })
+  if (w.applause) {
+    w.people.forEach((a, i) => {
+      a.clap = applausePhase(a, i, w.time - w.applause + 3.4)
+    })
+    if (w.time >= w.applause) w.applause = 0
+  }
 }

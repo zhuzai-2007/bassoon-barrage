@@ -1,3 +1,4 @@
+import { hosts } from './requests.js'
 import { trumpetValves } from './seating.js'
 import { startle } from './listeners.js'
 import { audience, seats } from './world.js'
@@ -20,7 +21,7 @@ function profile(i) {
     h: 0.94 + ((n >>> 8) % 16) * 0.01,
   }
 }
-const looks = Array.from({ length: 142 }, (_, i) => profile(i))
+const looks = Array.from({ length: 142 + hosts.length }, (_, i) => profile(i))
 export function cast(scene, software) {
   const { begin, put, line, end, shadow } = batch(scene, software)
   function draw(w, frustum, camera) {
@@ -32,8 +33,12 @@ export function cast(scene, software) {
         return
       const distant = software && Math.hypot(x - camera.x, z - camera.z) > 11
       const { hair: tone, skin: c, suit, style, h } = looks[i],
-        coat = spectator ? suit : i % 2 ? 0x1b3542 : 0x222038
-      const angle = spectator ? Math.PI : Math.atan2(-x, 6.2 - z)
+        coat = seat.coat ?? (spectator ? suit : i % 2 ? 0x1b3542 : 0x222038)
+      const angle = seat.coat
+        ? Math.PI + Math.atan2(x, 6)
+        : spectator
+          ? Math.PI
+          : Math.atan2(-x, 6.2 - z)
       const ca = Math.cos(angle),
         sa = Math.sin(angle),
         y = seat.y || 0
@@ -53,7 +58,7 @@ export function cast(scene, software) {
         ? Math.max(-1.17, Math.min(1.17, Math.atan2(x - w.x, z - w.z)))
         : 0.08 * Math.sin(w.time + i)
       const percussion = name === 'percussion',
-        hip = percussion ? 0.99 : spectator ? 0.72 : 0.6
+        hip = seat.coat || percussion ? 0.99 : spectator ? 0.72 : 0.6
       const neck = hip + 0.71 * h,
         cy =
           neck +
@@ -80,7 +85,7 @@ export function cast(scene, software) {
       face(c, 0, 0, 0, 0.308, 0.336, 0.29)
       face(tone, 0, 0.22, -0.04, 0.333, 0.19, 0.291)
       face(tone, 0, 0.06, -0.169, 0.305, style === 2 ? 0.37 : 0.25, 0.18)
-      if (style === 1 || style === 6) face(tone, 0, 0.376, -0.14, 0.175, 0.16, 0.17)
+      if (!seat.coat && (style === 1 || style === 6)) face(tone, 0, 0.376, -0.14, 0.175, 0.16, 0.17)
       if (style === 4 || style === 3) face(tone, 0.114, 0.24, 0.17, 0.216, 0.142, 0.101)
       if (distant && spectator) {
         if (camera.z < z)
@@ -114,7 +119,7 @@ export function cast(scene, software) {
             angle + turn,
           )
         ball(i % 2 ? velvet : gold, d * 0.044, neck - 0.057, 0.214, 0.067, 0.055, 0.025, d * 0.29)
-        const k = [d * 0.136, hip, percussion ? 0.09 : 0.364]
+        const k = [d * 0.136, seat.coat ? 0.53 : hip, seat.coat || percussion ? 0.09 : 0.364]
         join(ink, [d * 0.136, hip, 0], k, 0.11)
         join(ink, k, [d * 0.14, 0.12, k[2] + 0.03], 0.09)
         ball(ink, d * 0.14, 0.097, k[2] + 0.106, 0.1, 0.087, 0.17)
@@ -123,15 +128,32 @@ export function cast(scene, software) {
         [0.16, hip + 0.14, 0.33],
         [-0.16, hip + 0.14, 0.33],
       ]
-      if (spectator) {
+      if (seat.coat) {
+        const pilot = seat.id === 'pilot'
+        if (pilot) {
+          put('rod', paper, ...at(0, cy + 0.35, 0), 0.405, 0.25, 0.405)
+          ball(ink, 0, cy + 0.213, 0.22, 0.34, 0.036, 0.26)
+          face(gold, 0, 0.28, 0.36, 0.065, 0.067, 0.04)
+          face(tone, 0, -0.114, 0.28, 0.132, 0.05, 0.03)
+        } else {
+          ball(velvet, 0, cy + 0.33, -0.03, 0.39, 0.18, 0.36, 0.27)
+          face(gold, 0.2, 0.32, 0.25, 0.066, 0.07, 0.05)
+        }
+        for (let j = 0; j < 3; j++)
+          ball(gold, 0, hip + 0.16 + j * 0.088, 0.213, 0.026, 0.026, 0.026)
+        if (Math.hypot(x - w.x, z - w.z) < 3.5)
+          hands[0] = [0.48 + 0.08 * Math.sin(w.time * 6), neck + 0.08, 0.28]
+        else hands[0] = [0.25, hip + 0.09, 0.37]
+        hands[1] = [-0.23, hip + 0.08, 0.4]
+      } else if (spectator) {
         if (surprise > 0) {
           if (state.kind === 0 || state.kind === 3)
             hands[0] = [0.12, hip + 0.14 + 0.75 * surprise, 0.37]
           else
             for (let j = 0; j < 2; j++)
               hands[j] = [(j ? -1 : 1) * 0.28, hip + 0.14 + 0.88 * surprise, 0.29]
-        } else if (state.heard > 0.3 && state.quality / state.heard > 0.7 && w.applause > w.time) {
-          const spread = 0.056 + 0.12 * Math.abs(Math.sin(w.time * 10 + i))
+        } else if (state.clap >= 0) {
+          const spread = 0.076 + 0.15 * Math.abs(Math.sin(state.clap * Math.PI))
           hands[0] = [spread, neck - 0.21, 0.36]
           hands[1] = [-spread, neck - 0.21, 0.36]
         }
@@ -311,6 +333,7 @@ export function cast(scene, software) {
         ball(c, ...hands[j], 0.082, 0.091, 0.076)
       }
     }
+    hosts.forEach((p, i) => person(142 + i, p, false))
     audience.forEach((p, i) => person(i, p, true))
     seats.forEach((p, i) => {
       if (p.voice !== 0 && p.voice !== 6) person(i + 96, p, false)

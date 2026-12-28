@@ -284,6 +284,41 @@
     body:has(dialog[open]) :is(section, header, aside, #msg) {
       display: none;
     }
+    section.harbour {
+      top: auto;
+      bottom: 20px;
+      max-width: min(510px, 90vw);
+      background: linear-gradient(105deg, #101c29f7, #142536d9);
+    }
+    section.harbour :is(p, small:not(#tickets, #route)) {
+      display: none;
+    }
+    section.harbour #route {
+      max-width: none;
+      margin: 0;
+    }
+    section.harbour #guide {
+      padding: 2px 9px;
+      margin-top: 5px;
+      font-size: 13px;
+    }
+    body:has(aside:not([hidden])) section.harbour {
+      bottom: 102px;
+    }
+    #task {
+      border-block: 1px dashed #b89157;
+      padding: 15px 0;
+      color: #ffde9f;
+    }
+    #request p {
+      line-height: 1.75;
+    }
+    #tickets {
+      display: block;
+      white-space: pre-line;
+      color: #8de1cc;
+      margin-top: 5px;
+    }
     #route {
       display: block;
       max-width: 275px;
@@ -308,6 +343,7 @@
     </p>
     <small id="stats"></small>
     <small id="route"></small>
+    <small id="tickets"></small>
     <button id="guide">剧院平面图 · P</button>
   </section>
   <canvas
@@ -315,7 +351,7 @@
     id="map"
     width="600"
     height="816"
-    aria-label="剧院平面图，标有巴松席、合排凳、后台工作台和当前位置"
+    aria-label="剧院平面图，标有巴松席、合排凳、后台工作台、临港前厅和当前位置"
   ></canvas>
   <footer hidden id="desk">
     <div id="bar"><b id="beat"></b><small hidden id="roster"></small><b id="cue"></b></div>
@@ -324,6 +360,15 @@
   </footer>
   <aside hidden id="review"><span id="report"></span><button id="dismiss">收起</button></aside>
   <div id="msg"></div>
+  <dialog id="request" aria-labelledby="title">
+    <small id="who"></small>
+    <h2 id="title"></h2>
+    <p id="story"></p>
+    <p id="task"></p>
+    <menu>
+      <button id="leave">告辞 · Esc</button><button class="go" id="accept">接下委托</button>
+    </menu>
+  </dialog>
   <dialog id="bench" aria-labelledby="benchTitle">
     <small>港湾剧院　 /　 双簧工作台</small>
     <h2 id="benchTitle">今晚用哪支哨片？</h2>
@@ -349,7 +394,7 @@
         你坐在第一排，负责巴松领奏。吹出前两拍，指挥会让你选中的声部接话。想跟长号挤一张谱架，按 P
         找到合排凳，小心他的右肘。
       </p>
-      <p>也可以起身绕过指挥台，去观众席听听他们怎么说。</p>
+      <p>绕过指挥台，穿过观众席中央过道。临港前厅有人想请你为夜渡船领奏。</p>
       <button class="go" id="start">进入剧院</button><a href="./">返回</a>
       <p id="error">选《潮线》领奏 46 席管乐团 · 另有八重奏与三首二重奏</p>
     </article>

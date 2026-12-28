@@ -6,10 +6,10 @@ export function drawMap(canvas, w) {
   c.clearRect(0, 0, 300, 408)
   c.fillRect(0, 0, 300, 408)
   const X = (x) => 150 + x * 10,
-    Y = (z) => 178 + z * 10
+    Y = (z) => 139 + z * 8
   const rect = (x, z, a, b, col) => {
     c.fillStyle = col
-    c.fillRect(X(x), Y(z), 10 * a, 10 * b)
+    c.fillRect(X(x), Y(z), 10 * a, 8 * b)
   }
   const dot = (p, r, col) => {
     c.beginPath()
@@ -42,7 +42,14 @@ export function drawMap(canvas, w) {
   label('巴松席', -1, 5.2, green)
   label('合排凳', 6.3, 0.5, green)
   label('观众席', 0, 16.8)
-  label('S  ↓', 0, 19.8, gold)
+  rect(-12, 18, 24, 12, '#18434b')
+  rect(-1.75, 17.6, 3.5, 1, gold)
+  label('临港前厅', 0, 21.6)
+  for (const x of [-5, 5]) {
+    rect(x - 1.55, 23, 3.1, 0.6, gold)
+    label(x < 0 ? '小满' : '老秦', x, 26.2, gold)
+  }
+  label('S  ↓', 0, 29, gold)
   label('A', -13.4, 1.5, gold)
   label('D', 13.4, 1.5, gold)
   dot(w, 7, '#191221')
@@ -51,5 +58,5 @@ export function drawMap(canvas, w) {
   c.beginPath()
   c.arc(X(w.x), Y(w.z), 9 + 1.4 * Math.sin(w.time * 4), 0, Math.PI * 2)
   c.stroke()
-  label('白点是你　·　沿右侧廊绕到长号前方', 0, 21.7)
+  label('白点是你　·　靠近柜台按 F 交谈', 0, 32)
 }

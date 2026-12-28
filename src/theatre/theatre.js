@@ -1,3 +1,5 @@
+import { soundscape } from './soundscape.js'
+import { hosts, nearby, restoreTickets, talk } from './requests.js'
 import { auditions } from './seating.js'
 import { drawMap } from './map.js'
 import { atBench, restore, reeds } from './reeds.js'
@@ -11,6 +13,7 @@ const $ = (id) => document.getElementById(id),
   held = []
 let ctx,
   audio,
+  room,
   run,
   worker,
   paused = false,
@@ -35,7 +38,52 @@ function clear() {
   stepSeat = false
   keys.clear()
   held.length = 0
+  room?.quiet()
   audio?.silence()
+}
+const request = /** @type {HTMLDialogElement} */ ($('request'))
+const ticketSlot = 'bb.theatre.tickets.v1'
+try {
+  world.tickets = restoreTickets(localStorage.getItem(ticketSlot))
+} catch {}
+let saved = JSON.stringify(world.tickets)
+function saveTickets() {
+  const current = JSON.stringify(world.tickets)
+  if (saved === current) return
+  saved = current
+  try {
+    localStorage.setItem(ticketSlot, current)
+  } catch {
+    world.message = '本次有效 · 浏览器未开放本地保存'
+    world.until = world.time + 4
+  }
+}
+function showRequest(h) {
+  clear()
+  switchView(0)
+  const state = world.tickets[h.id]
+  $('who').textContent = h.person
+  $('story').textContent = state === 'claimed' || state === 'ready' ? h.done : h.ask
+  $('title').textContent = h.title
+  $('task').textContent =
+    state === 'claimed' ? '已收藏 · ' + h.stamp : state === 'ready' ? '领取 · ' + h.stamp : h.goal
+  $('accept').hidden = state === 'claimed' || state === 'accepted'
+  $('accept').textContent = state === 'ready' ? '盖章' : '接下委托'
+  request.showModal()
+}
+$('accept').onclick = () => {
+  talk(world)
+  saveTickets()
+  request.close()
+}
+$('leave').onclick = () => request.close()
+request.onclose = () => {
+  clear()
+  canvas.focus()
+}
+function facing() {
+  const t = Math.max(0, Math.min(1, (world.z - 11) / 5))
+  return yaw + (Math.PI - 0.49) * t * t * (3 - 2 * t)
 }
 const bench = /** @type {HTMLDialogElement} */ ($('bench'))
 const trim = /** @type {HTMLInputElement} */ ($('trim'))
@@ -102,9 +150,13 @@ function pause() {
 $('pause').onclick = pause
 window.onblur = () => {
   clear()
-  if (run && !paused) pause()
+  if ((run || world.z > 16) && !paused) {
+    if (request.open) request.close()
+    pause()
+  }
 }
 document.onvisibilitychange = () => {
+  if (document.hidden && request.open) request.close()
   if (document.hidden && bench.open) closeBench(false)
   if (document.hidden && audio && !paused) pause()
 }
@@ -123,6 +175,7 @@ function switchView(n) {
 $('shot').onclick = () => switchView((shot + 1) % views.length)
 window.onkeydown = (e) => {
   if (!audio || e.target instanceof HTMLSelectElement || e.metaKey || e.altKey || e.ctrlKey) return
+  if (request.open) return
   const code = e.code
   if (bench.open) {
     const pitch = keyPitch(code, e.shiftKey)
@@ -140,6 +193,7 @@ window.onkeydown = (e) => {
   if (code === 'KeyP' && !run) $('guide').click()
   if (code === 'KeyE' && !keys.size) stepSeat = true
   keys.add(code)
+  if (code === 'KeyF' && !run && nearby(world)) return showRequest(nearby(world))
   if (code === 'KeyF' && atBench(world) && !run) {
     selectReed(equipped.index, equipped.trim)
     bench.showModal()
@@ -264,29 +318,53 @@ function panel() {
   }
   canvas.dataset.z = String(world.z)
   if (!run) {
-    const route = atStool(world)
-      ? '合排凳 · 试试《小星星》里的第六、七把位'
-      : atBench(world)
-        ? 'F 打开哨片盒'
-        : world.z < -7.5
-          ? '工作台在后台左侧 · 靠近绿灯'
-          : world.z > 7.5
-            ? '沿过道按 W 回舞台，沿台前向左到侧廊'
-            : Math.abs(world.x) > 9.9
-              ? 'W 沿侧廊进入后台'
-              : world.z > 4.4
-                ? 'A 沿台前向左到侧廊，再按 W 进后台'
-                : '去工作台 · S 离座，沿台前向左到侧廊，再按 W 进后台'
+    $('place').parentElement.classList.toggle('harbour', world.z > 18)
+    const h = nearby(world)
+    const route = h
+      ? 'F 交谈 · ' + h.person
+      : world.z > 18
+        ? '沿中线按 W 回剧场 · A 找小满，D 找老秦'
+        : world.z > 14
+          ? '中央门按 S 进入临港前厅'
+          : atStool(world)
+            ? '合排凳 · 试试《小星星》里的第六、七把位'
+            : atBench(world)
+              ? 'F 打开哨片盒'
+              : world.z < -7.5
+                ? '工作台在后台左侧 · 靠近绿灯'
+                : world.z > 7.5
+                  ? 'W 回舞台 · S 穿过后排中央门去前厅'
+                  : Math.abs(world.x) > 9.9
+                    ? 'W 沿侧廊进入后台'
+                    : world.z > 4.4
+                      ? 'A 沿台前向左到侧廊，再按 W 进后台'
+                      : '去工作台 · S 离座，沿台前向左到侧廊，再按 W 进后台'
     $('route').textContent =
-      '哨片「' + reeds[equipped.index].name + '」 ' + signed(equipped.trim) + '　' + route
+      world.z > 18
+        ? route
+        : '哨片「' + reeds[equipped.index].name + '」 ' + signed(equipped.trim) + '　' + route
     $('place').textContent =
-      world.z >= 14.22
-        ? '后排通廊'
-        : world.z >= 7.5
-          ? '观众席 · F 询问附近观众'
-          : world.z < -7.5
-            ? '后台 · 由两侧门返回'
-            : '舞台 · 绕过指挥台前往观众席'
+      world.z > 18
+        ? '临港前厅'
+        : world.z >= 14.22
+          ? '后排通廊'
+          : world.z >= 7.5
+            ? '观众席 · F 询问附近观众'
+            : world.z < -7.5
+              ? '后台 · 由两侧门返回'
+              : '舞台 · 绕过指挥台前往观众席'
+    $('tickets').textContent = hosts
+      .map(
+        (h) =>
+          ({
+            open: '',
+            accepted: h.short,
+            ready: h.title + ' · 回前厅盖章',
+            claimed: '✦ ' + h.stamp,
+          })[world.tickets[h.id]],
+      )
+      .filter(Boolean)
+      .join('\n')
     $('stats').textContent = '滑管接触 ' + world.hits + '　手肘接触 ' + world.elbows
     return
   }
@@ -380,14 +458,18 @@ function pulse() {
   }
   while (acc >= dt) {
     step(world, input, run)
+
     stepSeat = false
     acc -= dt
     if (run && run.beat >= run.score.beats) {
+      saveTickets()
       finish()
       return
     }
   }
-  mix(audio, world, run, yaw)
+  if (run?.request) saveTickets()
+  room.update(world, facing(), !!run)
+  mix(audio, world, run, facing())
 }
 let benchFrame = '',
   sentAt = 0
@@ -403,7 +485,8 @@ function submitFrame() {
       bench: bench.open,
       selected: trial?.index,
       w: world,
-      yaw,
+      host: request.open ? nearby(world) : null,
+      yaw: facing(),
       elevation,
       zoom,
       size: [innerWidth, innerHeight, devicePixelRatio],
@@ -417,6 +500,7 @@ function render() {
 function fail(msg) {
   $('error').textContent = msg
   $('intro').hidden = false
+  room?.quiet()
   audio?.silence()
   paused = true
 }
@@ -453,6 +537,7 @@ $('start').onclick = async () => {
       // immediately with current poses. Never queue intermediate snapshots.
       if (performance.now() - sentAt >= 1000 / 60) submitFrame()
     }
+    room = soundscape(ctx)
     audio = sound
     last = ctx.currentTime
     $('intro').hidden = true

@@ -177,25 +177,6 @@ export function hall(scene, software) {
     for (const x of [-8.8, 0, 8.8]) box(paper, x, y - 0.025, z - 0.476, x ? 4 : 1, 0.04, 0.025)
   }
   box(0x681c31, 0, 0.7, 16.1125, 24, 0.3, 3.775)
-  box(0x361d29, 0, 5, 18.1, 24, 10, 0.2)
-  for (let i = -2; i <= 2; i++) {
-    const x = i * 4.6
-    for (const d of [-1, 1]) {
-      box(i % 2 ? oak : velvet, x + d * 0.88, 2.4, 17.9, 1.72, 3.1, 0.13)
-      box(gold, x + d * 0.13, 2.15, 17.78, 0.04, 0.5, 0.08)
-      box(gold, x + d * 1.79, 2.4, 17.8, 0.05, 3.1, 0.07)
-    }
-    for (let j = 0; j <= 16; j++) {
-      const a = (Math.PI * j) / 16
-      line(
-        gold,
-        [x, 3.96, 17.81],
-        [x + 1.82 * Math.cos(a), 3.96 + 1.82 * Math.sin(a), 17.81],
-        0.024,
-      )
-    }
-    ball(paper, x, 3.96, 17.73, 0.23, 0.23, 0.16)
-  }
   box(oak, 0, 0.12, 6.15, 2.1, 0.24, 1.5)
   box(gold, 0, 0.25, 6.88, 2.1, 0.036, 0.05)
   for (const { x, y, z } of audience) {
@@ -230,5 +211,43 @@ export function hall(scene, software) {
     box(paper, deskX(seat), 1.13, z + 0.63, 0.52, 0.32, 0.012, -0.25)
   }
   end()
+  return freeze()
+}
+export function partition(scene, software) {
+  const { put, line, freeze } = batch(scene, software)
+  const box = (...args) => put('box', ...args),
+    ball = (...args) => put('ball', ...args),
+    teal = 0x13515c
+  for (const d of [-1, 1]) box(0x361d29, d * 6.875, 5, 18.1, 10.25, 10, 0.2)
+  box(0x361d29, 0, 6.98, 18.1, 3.5, 6.04, 0.2)
+  for (let i = -2; i <= 2; i++) {
+    const x = i * 4.6
+    for (const d of [-1, 1]) {
+      if (i) box(i % 2 ? oak : velvet, x + d * 0.88, 2.4, 17.9, 1.72, 3.1, 0.13)
+      if (i) box(gold, x + d * 0.13, 2.15, 17.78, 0.04, 0.5, 0.08)
+      box(gold, x + d * 1.79, 2.4, 17.8, 0.05, 3.1, 0.07)
+    }
+    for (let j = 0; j <= 16; j++) {
+      const a = (Math.PI * j) / 16
+      line(
+        gold,
+        [x, 3.96, 17.81],
+        [x + 1.82 * Math.cos(a), 3.96 + 1.82 * Math.sin(a), 17.81],
+        0.024,
+      )
+    }
+    ball(paper, x, 3.96, 17.73, 0.23, 0.23, 0.16)
+  }
+  for (const d of [-1, 1]) {
+    box(gold, d * 1.76, 2.4, 18.25, 0.08, 3.12, 0.1)
+    for (let i = 0; i < 5; i++) {
+      const x = d * (2.9 + i * 2)
+      box(oak, x, 3.8, 18.23, 1.86, 5.7, 0.08)
+      box(teal, x, 4.2, 18.3, 1.57, 4.34, 0.08)
+      box(gold, x, 4.2, 18.36, 0.036, 4.2, 0.04)
+      put('ring', gold, x, 4.2, 18.4, 0.48, 0.9, 0.14)
+    }
+  }
+  box(gold, 0, 4, 18.3, 3.6, 0.1, 0.12)
   return freeze()
 }

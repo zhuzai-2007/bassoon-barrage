@@ -31,7 +31,17 @@ const guests = [
 ]
 export function listener(i) {
   const kind = (i * 7 + Math.floor(i / 16) * 3) % guests.length
-  return { kind, hit: '', witnessed: -10, quality: 0, heard: 0, attention: 0, reaction: 0 }
+  return {
+    kind,
+    hit: '',
+    witnessed: -10,
+    quality: 0,
+    heard: 0,
+    exposure: 0,
+    clap: -1,
+    attention: 0,
+    reaction: 0,
+  }
 }
 export function feedback(a) {
   const [role, idle, elbow, good, rough] = guests[a.kind]
@@ -50,4 +60,17 @@ export function feedback(a) {
 export function startle(a, time) {
   const t = time - a.witnessed
   return t < 0 || t > 0.96 ? 0 : Math.sin((t * Math.PI) / 0.96)
+}
+
+// The integer part counts palm contacts, the fraction drives the hands apart.
+export function applausePhase(a, i, seconds) {
+  const elapsed = seconds - 0.15 - ((i * 17) % 37) * 0.012
+  if (
+    elapsed < 0 ||
+    elapsed > 2.4 + (i % 6) * 0.07 ||
+    a.heard < 0.3 ||
+    a.quality / Math.max(a.heard, a.exposure || 0) < [0.76, 0.8, 0.53, 0.68][a.kind]
+  )
+    return -1
+  return elapsed * (2.46 + ((i * 13) % 23) * 0.052)
 }

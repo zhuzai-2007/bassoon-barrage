@@ -1,9 +1,10 @@
+import { foyer, waterfront } from './foyer.js'
 import { rasterizer, needsCPU } from './raster.js'
 import { reedCase } from './cane.js'
 import * as T from 'three'
 import { musician, bassoon, trombone } from '../../public/stage.js'
 import { brass, floor, elbowLocal } from './world.js'
-import { hall } from './hall.js'
+import { hall, partition } from './hall.js'
 import { cast } from './players.js'
 
 export function renderer(canvas, backend = 'auto') {
@@ -32,7 +33,12 @@ export function renderer(canvas, backend = 'auto') {
   const architecture = new T.Group()
   architecture.userData.architecture = true
   scene.add(architecture)
+  const wall = new T.Group()
+  architecture.add(wall)
+  const drawWall = partition(wall, software)
   const drawHall = hall(architecture, software)
+  const drawFoyer = foyer(architecture, software),
+    drawBoat = waterfront(scene, software)
   const caseModels = reedCase(scene)
   const draw = cast(scene, software),
     b = musician(scene, 1, 0, 0, false),
@@ -57,7 +63,7 @@ export function renderer(canvas, backend = 'auto') {
   const frustum = new T.Frustum(),
     projection = new T.Matrix4()
   let width, height
-  return ({ w, yaw, elevation, zoom, size, bench, selected, shot = 0 }) => {
+  return ({ w, yaw, elevation, zoom, size, bench, selected, host, shot = 0 }) => {
     const start = performance.now()
     if (width !== size[0] || height !== size[1]) {
       ;[width, height] = size
@@ -159,8 +165,9 @@ export function renderer(canvas, backend = 'auto') {
     zoom *= 1 - 0.47 * close
     yaw += 0.29 * close
     elevation += 0.25 * close
+    elevation -= 0.17 * T.MathUtils.smoothstep(w.z, 16, 20)
     const h = zoom * Math.cos(elevation)
-    let cz = T.MathUtils.clamp(w.z + Math.cos(yaw) * h, -13.45, 17.42)
+    let cz = T.MathUtils.clamp(w.z + Math.cos(yaw) * h, -13.45, 29.56)
     if (w.z < -7.5 && cz > -7.58) cz = Math.max(-13.5, w.z - Math.abs(Math.cos(yaw) * h))
     if (w.z > -7 && cz < -6.84) cz = -6.84
     camera.position.set(
@@ -184,6 +191,11 @@ export function renderer(canvas, backend = 'auto') {
       camera.position.set(0.08, 4.45, -1.84)
       camera.lookAt(0, 1.67, -5.4)
     }
+    if (host) {
+      b.p.visible = false
+      camera.position.set(host.x * 0.74, 3.08, host.z - 3.1)
+      camera.lookAt(host.x - (width > 900 ? 0.61 : 0), 2.68, host.z)
+    }
     if (bench) {
       const focus = -7 + (width > 900 ? 0.64 : 0)
       camera.position.set(focus - 0.27, 2.18, -9.52)
@@ -193,7 +205,15 @@ export function renderer(canvas, backend = 'auto') {
     frustum.setFromProjectionMatrix(
       projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     )
+    // Cut away the auditorium divider only while following across its thickness.
+    wall.visible =
+      !!(host || shot || bench) ||
+      (w.z < 17.8 && camera.position.z < 17.45) ||
+      (w.z > 18.4 && camera.position.z > 18.55)
+    if (wall.visible) drawWall(frustum)
     drawHall(frustum)
+    drawFoyer(frustum)
+    drawBoat(w)
     draw(w, frustum, camera.position)
     const prepared = performance.now()
     engine.render(scene, camera)
