@@ -1,6 +1,6 @@
 # 港湾剧院 · 探索版
 
-从网页主菜单进入「港湾剧院 · 探索版」，或直接打开服务下的 theatre.html。使用带 WebGL 2、OffscreenCanvas 与 Web Audio 的桌面浏览器。单文件便携版仍提供原来的演出、自由排练与笔记。
+从网页主菜单进入「港湾剧院 · 探索版」，或直接打开服务下的 theatre.html。使用带 WebGL 2、OffscreenCanvas 与 Web Audio 的桌面浏览器。运行 npm run portable 会生成独立的 Harbour-Theatre.html，内嵌三维线程和采样。Bassoon-Barrage.html 仍提供原来的演出、自由排练与笔记。
 
 ## 走进乐团
 
@@ -21,3 +21,9 @@ src/theatre/world.js 在 120 Hz 固定步中处理碰撞、起身、舞台家具
 新增单音素材采用 [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE) 的 [CC0 许可](VSCO-LICENSE)，详见 [来源与 SHA-256](band-samples.json)。scripts/import-band.py 使用 curl 和 ffmpeg 从固定版本重建。音源为八种乐器的有限延音采样，未覆盖全部声部、演奏法及力度层。
 
 在 Node 24 下运行 npm run check、npm test、node tests/sim.js、npm run pages 和 npm run portable。启动 npm run theatre:lab 后运行 CHROME=/usr/bin/chromium node tests/theatre-browser.js 和 tests/rehearsal.js。浏览器截图保存到 test-results。tests/ferry-record.js 用脚本按分谱驱动同一采样器，输出立体声试听 test-results/ferry.mp3，按峰值调整电平。测试录音没有在游戏中播放。浏览器实测限于 Chromium 软件 WebGL，低帧率可能使画面落后于演奏。
+
+### 当前实测范围
+
+重建后的测试集包含 29 项。实机测试在 Chromium 的软件渲染环境下从 Node 主菜单和静态子路径进入，也在断网状态下注入单文件 HTML 验证了加载、领奏、七声部回应、暂停、收音及起身。按此环境的管理策略，直接打开 file:// 地址会得到 ERR_BLOCKED_BY_ADMINISTRATOR，未验证本地双击。离线测试命令为 THEATRE_OFFLINE=1 CHROME=/usr/bin/chromium node tests/theatre-browser.js，在允许本地文件的环境加 TEST_FILE=1 可复测直接打开方式。
+
+四拍预备的目标时长为 2.86 秒，软件渲染下实测约 3.04 至 3.08 秒。计时从按下开始到页面显示第一拍，包含页面更新延迟。此环境三维画面仍有明显掉帧。八重奏试听使用独立的离线音频上下文，不能据此判断实时画面表现。

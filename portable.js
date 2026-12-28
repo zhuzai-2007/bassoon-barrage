@@ -53,3 +53,28 @@ h1{transform:none;text-align:center;font: bold 2rem serif;color:var(--gold);marg
 </style><body><h1>巴松生存指南 · 演奏指南</h1>
 ${Array.from({ length: pageCount }, (_, i) => spread(i, plates)).join('')}</body></html>`,
 )
+
+// Standalone theatre. Keep the same client and worker as the web build.
+const theatreData = {
+  sounds: assets,
+  worker: readFileSync('public/dist/worker.js').toString('base64'),
+}
+const theatre = read('public/theatre.html')
+  .replace('<a href="./">返回</a>', '')
+  .replace(/<a href="\.\/">‹ 离场<\/a\s*>/, '<button onclick="location.reload()">‹ 离场</button>')
+  .replace(
+    '<script type="module" src="./dist/theatre.js"></script>',
+    () =>
+      '<script type="application/json" id="embedded">' +
+      JSON.stringify(theatreData) +
+      '</script>' +
+      '<script type="module">' +
+      read('public/dist/theatre.js').replaceAll('</script', '<\\/script') +
+      '</script>' +
+      '<template>' +
+      read('public/credits.txt').replaceAll('&', '&amp;').replaceAll('<', '&lt;') +
+      '</template>',
+  )
+if (!theatre.includes('id="embedded"') || theatre.includes('href="./"'))
+  throw Error('Theatre packaging failed')
+writeFileSync('Harbour-Theatre.html', theatre)

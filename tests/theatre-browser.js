@@ -1,6 +1,7 @@
+import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
-import { mkdir } from 'node:fs/promises'
+import { readFile, mkdir } from 'node:fs/promises'
 await mkdir('test-results', { recursive: true })
 const browser = await chromium.launch({
   executablePath: process.env.CHROME,
@@ -19,9 +20,15 @@ try {
   p.on('console', (m) => {
     if (m.type() === 'error') console.log(m.text().slice(0, 300))
   })
-  await p.goto(process.env.BASE_URL || 'http://127.0.0.1:4175/')
-  await p.click('#theatre')
-  await p.waitForURL('**/theatre.html')
+  if (process.env.THEATRE_OFFLINE) {
+    await p.context().setOffline(true)
+    if (process.env.TEST_FILE) await p.goto(pathToFileURL('Harbour-Theatre.html').href)
+    else await p.setContent(await readFile('Harbour-Theatre.html', 'utf8'))
+  } else {
+    await p.goto(process.env.BASE_URL || 'http://127.0.0.1:4175/')
+    await p.click('#theatre')
+    await p.waitForURL('**/theatre.html')
+  }
   await p.click('#start')
   await p.waitForFunction(
     () =>

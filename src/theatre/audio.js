@@ -1,12 +1,12 @@
 import { names, banks, root } from './music.js'
-export async function sampler(ctx, output = ctx.destination) {
+export async function sampler(ctx, output = ctx.destination, embedded = null) {
   const buffers = new Map(),
     active = new Map()
   await Promise.all(
     names.flatMap((name, i) =>
       banks[name].slice(1).map(async (m) => {
         const { file } = root(i, m),
-          res = await fetch(file)
+          res = await fetch(embedded ? embedded[file] : file)
         if (!res.ok) throw Error(file)
         buffers.set(file, await ctx.decodeAudioData(await res.arrayBuffer()))
       }),

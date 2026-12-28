@@ -276,14 +276,25 @@ $('start').onclick = async () => {
   try {
     ctx = new AudioContext({ latencyHint: 'interactive' })
     await ctx.resume()
-    worker = new Worker('./dist/worker.js', { type: 'module' })
-    worker.onerror = (e) => fail(e.message)
+    const pack = $('embedded') ? JSON.parse($('embedded').textContent) : null
+    const url = pack
+      ? URL.createObjectURL(
+          new Blob([Uint8Array.from(atob(pack.worker), (c) => c.charCodeAt(0))], {
+            type: 'text/javascript',
+          }),
+        )
+      : './dist/worker.js'
+    worker = new Worker(url, { type: pack ? 'classic' : 'module' })
     const ready = new Promise((resolve, reject) => {
+      worker.onerror = (e) => reject(Error(e.message || '浏览器无法加载三维线程'))
       worker.onmessage = (e) => (e.data.error ? reject(Error(e.data.error)) : resolve(true))
     })
     const off = canvas.transferControlToOffscreen()
     worker.postMessage({ canvas: off }, [off])
-    const [sound] = await Promise.all([sampler(ctx), ready])
+    const [sound] = await Promise.all([sampler(ctx, ctx.destination, pack?.sounds), ready])
+    if (pack) URL.revokeObjectURL(url)
+    worker.onerror = (e) => fail('无法绘制剧院 · ' + (e.message || '请重新加载'))
+    $('error').textContent = ''
     worker.onmessage = (e) => {
       if (e.data.error) return fail(e.data.error)
       busy = false
