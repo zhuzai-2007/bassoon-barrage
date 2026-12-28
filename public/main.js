@@ -209,6 +209,7 @@ function home() {
   screen(
     'home',
     '<div class="logo"><h1>巴松生存指南</h1><div class="en">BASSOON BARRAGE</div></div><nav>' +
+      (typeof offlineStage === 'undefined' ? btn('theatre', '港湾剧院 · 探索版', 'hot') : '') +
       btn('solo', '单人排练', 'hot') +
       btn('local', '同屏双人') +
       (document.documentElement.hasAttribute('data-static') || typeof offlineStage !== 'undefined'
@@ -240,6 +241,7 @@ function home() {
     local = true
     setup(false)
   })
+  on('theatre', () => location.assign('./theatre.html'))
   on('solo', () => setup(false))
   on('duo', () => setup(true))
   on('lesson', () => setup(false, true))

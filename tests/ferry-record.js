@@ -1,18 +1,22 @@
-import {chromium} from 'playwright'
-import {build} from 'esbuild'
-import {mkdir,readFile} from 'node:fs/promises'
-import {execFileSync} from 'node:child_process'
+import { chromium } from 'playwright'
+import { build } from 'esbuild'
+import { mkdir, readFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
-const browser=await chromium.launch({executablePath:process.env.CHROME})
-try{
- const p=await browser.newPage()
- await p.route('http://localhost/**',async r=>{
- const path=new URL(r.request().url()).pathname
- if(/^\/snd\/[BTFCOHPU]\d+\.mp3$/.test(path))await r.fulfill({body:await readFile('public'+path)})
- else await r.fulfill({contentType:'text/html',body:'<title>Test</title>'})
- })
- await p.goto('http://localhost/')
- const bundle=await build({stdin:{resolveDir:process.cwd(),contents:`
+const browser = await chromium.launch({ executablePath: process.env.CHROME })
+try {
+  const p = await browser.newPage()
+  await p.route('http://localhost/**', async (r) => {
+    const path = new URL(r.request().url()).pathname
+    if (/^\/snd\/[BTFCOHPU]\d+\.mp3$/.test(path))
+      await r.fulfill({ body: await readFile('public' + path) })
+    else await r.fulfill({ contentType: 'text/html', body: '<title>Test</title>' })
+  })
+  await p.goto('http://localhost/')
+  const bundle = await build({
+    stdin: {
+      resolveDir: process.cwd(),
+      contents: `
  import {sampler} from './src/theatre/audio.js'
  import {ferry,perform,choose,rehearsal} from './src/theatre/music.js'
  window.capture=async()=>{
@@ -42,11 +46,39 @@ try{
  }
  const b64=await new Promise(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.readAsDataURL(new Blob([pcm]))})
  return {b64,peak,count:r.entries}
- }`},write:false,bundle:true})
- await p.addScriptTag({content:bundle.outputFiles[0].text})
- const result=await p.evaluate(()=>window.capture())
- assert.equal(result.count,8);assert.ok(result.peak>.01&&result.peak<1)
- await mkdir('test-results',{recursive:true})
- execFileSync('ffmpeg',['-v','error','-f','s16le','-ar','48000','-ac','2','-i','pipe:0','-af','volume='+(.8/result.peak),'-b:a','192k','-y','test-results/ferry.mp3'],{input:Buffer.from(result.b64.split(',')[1],'base64')})
- console.log(result.count,result.peak)
-}finally{await browser.close()}
+ }`,
+    },
+    write: false,
+    bundle: true,
+  })
+  await p.addScriptTag({ content: bundle.outputFiles[0].text })
+  const result = await p.evaluate(() => window.capture())
+  assert.equal(result.count, 8)
+  assert.ok(result.peak > 0.01 && result.peak < 1)
+  await mkdir('test-results', { recursive: true })
+  execFileSync(
+    'ffmpeg',
+    [
+      '-v',
+      'error',
+      '-f',
+      's16le',
+      '-ar',
+      '48000',
+      '-ac',
+      '2',
+      '-i',
+      'pipe:0',
+      '-af',
+      'volume=' + 0.8 / result.peak,
+      '-b:a',
+      '192k',
+      '-y',
+      'test-results/ferry.mp3',
+    ],
+    { input: Buffer.from(result.b64.split(',')[1], 'base64') },
+  )
+  console.log(result.count, result.peak)
+} finally {
+  await browser.close()
+}

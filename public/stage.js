@@ -313,13 +313,13 @@ function face(p, r) {
   )
   return { head, skin, eyes, brows, mouth, grin, base: skin.color.clone() }
 }
-function musician(scene, r, x, z) {
+function musician(scene, r, x, z, seated = true) {
   const p = group(scene, x, 0, z),
     upper = group(p, 0, 0.78, 0),
     body = group(upper)
   const h = face(upper, r),
     outfit = r === 1 ? 0x183346 : coat
-  if (r !== 2) chair(group(scene, x, 0, z))
+  if (r !== 2 && seated) chair(group(scene, x, 0, z))
   body.rotation.y = r === 2 ? -0.88 : 0.74
   const suit = group(body)
   turn(suit, outfit, 0, 0, 0, [
@@ -358,7 +358,7 @@ function musician(scene, r, x, z) {
       b = rod(sleeve, outfit, [0, 0, 0], [0, 1, 0], 0.093)
     const elbow = ball(sleeve, outfit, 0, 0, 0, 0.11, 0.11, 0.11)
     const cuff = rod(sleeve, ivory, [0, 0, 0], [0, 1, 0], 0.092)
-    limbs.push((pt, stand, dip = 0) => {
+    limbs.push((pt, stand, dip = 0, stride = 0, support = null) => {
       const side = r === 2 ? -1 : 1
       const shoulder = [d * 0.22 + 0.42 * dip, 0.661 - 0.38 * dip, -d * 0.23 * side]
       const mid = [
@@ -376,11 +376,17 @@ function musician(scene, r, x, z) {
       )
       elbow.position.set(...mid)
       hand.position.set(...pt)
-      const k = [side * (0.48 - 0.39 * stand) + d * 0.1, 0.765, 0.13 - d * 0.229]
+      const k = [
+        side * (0.48 - 0.39 * stand) + d * 0.1 + d * stride * 0.11,
+        0.765 + Math.max(0, d * stride) * 0.08,
+        0.13 - d * 0.229,
+      ]
       knee.position.set(...k)
       line(leg, [d * 0.11, 0.83 + 0.55 * stand, -d * 0.15], k, 0.129)
-      line(shin, k, [k[0] - 0.06, 0.126, k[2]], 0.099)
-      shoe.position.set(k[0] + 0.019 * side, 0.093, k[2])
+      const foot = [k[0] - 0.06 + d * stride * 0.16, 0.126 + Math.max(0, d * stride) * 0.1, k[2]]
+      if (support) foot[1] += support(foot[0] + 0.019 * side, foot[2])
+      line(shin, k, foot, 0.099)
+      shoe.position.set(foot[0] + 0.019 * side, foot[1] - 0.033, k[2])
     })
   }
   return { p, upper, body, ...h, limbs }
@@ -923,3 +929,5 @@ export function stage(canvas) {
     if (software) fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
   }
 }
+
+export { musician, bassoon, trombone, halo }

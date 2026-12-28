@@ -23,7 +23,7 @@ const server = http.createServer(async (req, res) => {
   const f = path === '/' ? 'index.html' : path.slice(1)
   try {
     if (
-      !/^(guide\/[a-z]+\.(jpg|png)|credits\.txt|index\.html|style\.css|dist\/(game|renderer)\.js|snd\/[BT]\d+.mp3|title\.woff2)$/.test(
+      !/^(guide\/[a-z]+\.(jpg|png)|credits\.txt|index\.html|theatre\.html|style\.css|dist\/(game|renderer|theatre|worker)\.js|snd\/[BTFOCHPU]\d+.mp3|title\.woff2)$/.test(
         f,
       )
     )

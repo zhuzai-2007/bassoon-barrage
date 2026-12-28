@@ -1,0 +1,175 @@
+import * as T from 'three'
+import { seats, audience, deskX } from './world.js'
+import { halo } from '../../public/stage.js'
+const unit = new T.Vector3(0, 1, 0),
+  v = new T.Vector3(),
+  o = new T.Object3D(),
+  color = new T.Color()
+const shapes = {
+  box: new T.BoxGeometry(),
+  ball: new T.SphereGeometry(1, 9, 7),
+  rod: new T.CylinderGeometry(1, 1, 1, 9),
+  ring: new T.TorusGeometry(1, 0.085, 5, 18),
+  bell: new T.CylinderGeometry(1, 0.25, 1, 14, 1, true),
+  shade: new T.PlaneGeometry(),
+}
+const cloth = new T.MeshPhongMaterial({ shininess: 14, side: T.DoubleSide }),
+  shade = new T.MeshBasicMaterial({ map: halo, transparent: true, depthWrite: false })
+export function batch(scene) {
+  const pool = new Map()
+  function begin() {
+    for (const m of pool.values()) m.count = 0
+  }
+  function put(k, c, x, y, z, a, b, d, rx = 0, ry = 0, rz = 0) {
+    let m = pool.get(k)
+    if (!m) {
+      m = new T.InstancedMesh(
+        shapes[k],
+        k === 'shade' ? shade : cloth,
+        k === 'ball' ? 4800 : k === 'rod' || k === 'box' ? 2100 : 400,
+      )
+      m.frustumCulled = false
+      m.count = 0
+      scene.add(m)
+      pool.set(k, m)
+    }
+    if (m.count >= m.instanceMatrix.count) throw Error('instance capacity ' + k)
+    o.position.set(x, y, z)
+    o.scale.set(a, b, d)
+    if (rx === null) o.quaternion.setFromUnitVectors(unit, v.normalize())
+    else o.rotation.set(rx, ry, rz, 'YXZ')
+    o.updateMatrix()
+    m.setColorAt(m.count, color.setHex(c))
+    m.setMatrixAt(m.count++, o.matrix)
+  }
+  function line(c, a, b, r) {
+    v.set(b[0] - a[0], b[1] - a[1], b[2] - a[2])
+    put('rod', c, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, r, v.length(), r, null)
+  }
+  function end() {
+    for (const m of pool.values()) {
+      m.instanceMatrix.needsUpdate = true
+      m.instanceColor.needsUpdate = true
+    }
+  }
+  const shadow = (x, y, z, w, h) => put('shade', 0x241320, x, y + 0.011, z, w, h, 1, -Math.PI / 2)
+  return { begin, put, line, shadow, end }
+}
+export const gold = 0xe3ac59,
+  oak = 0x653326,
+  velvet = 0x8a1c32,
+  paper = 0xffebbd,
+  ink = 0x211926
+export function hall(scene) {
+  const { put, line, shadow, end } = batch(scene)
+  const box = (...args) => put('box', ...args),
+    ball = (...args) => put('ball', ...args)
+  for (let i = 0; i < 96; i++)
+    box([0xb06b43, 0xb7774a, 0xa65e3b, 0xaf6940][i % 4], i * 0.25 - 11.875, -0.1, 0, 0.248, 0.2, 14)
+  box(oak, 0, -0.14, -10.5, 24, 0.28, 7)
+  box(0x492636, 0, 5, -14.1, 24, 10, 0.2)
+  box(0x68332e, 0, 5, -7.25, 19.2, 10, 0.5)
+  box(0x321c2a, 0, 10, 2, 24, 0.3, 32)
+  for (const x of [-8, -4, 0, 4, 8]) {
+    box(0x361f2e, x, 4, -6.98, 3.76, 7, 0.05)
+    for (let i = -6; i <= 6; i++) {
+      const h = 3.1 + 2.35 * Math.cos(i * 0.53)
+      put('rod', i % 2 ? 0x98654c : 0xb58b61, x + i * 0.254, 1.7 + h / 2, -6.76, 0.108, h, 0.108)
+      box(ink, x + i * 0.254, 2.09, -6.647, 0.14, 0.12, 0.03)
+    }
+    for (const d of [-1, 1]) box(gold, x + d * 1.84, 4, -6.85, 0.05, 7, 0.11)
+    box(oak, x, 1.34, -6.66, 3.58, 0.35, 0.32)
+  }
+  for (const x of [-10.4, 10.4]) {
+    for (const d of [-1, 1]) box(gold, x + d * 0.79, 1.55, -7, 0.05, 3.1, 0.1)
+    box(oak, x, 6.55, -7.25, 1.6, 6.9, 0.5)
+    box(oak, Math.sign(x) * 11.6, 5, -7.25, 0.8, 10, 0.5)
+  }
+  box(oak, -7, 0.82, -11.7, 3.2, 0.16, 0.9)
+  for (const x of [-8.35, -5.65]) for (const z of [-12, -11.4]) box(oak, x, 0.4, z, 0.12, 0.8, 0.12)
+  for (let i = 0; i < 5; i++) {
+    put('rod', paper, -8 + i * 0.5, 1, -11.74, 0.08, 0.2, 0.08)
+    put('rod', gold, -8 + i * 0.5, 1.14, -11.74, 0.01, 0.24, 0.01)
+  }
+  for (let i = 0; i < 3; i++) {
+    box(oak, 7, 0.45 + i * 0.67, -13.58, 4.6, 0.1, 0.68)
+    for (let j = 0; j < 5; j++) box(ink, 5.24 + j * 0.88, 0.69 + i * 0.67, -13.59, 0.76, 0.36, 0.52)
+  }
+  for (const side of [-1, 1]) {
+    box(0x603531, 12.12 * side, 5, 2, 0.24, 10, 32)
+    for (let i = 0; i < 10; i++)
+      put('rod', i % 2 ? velvet : 0x681229, side * (8.94 + i * 0.32), 4.5, 6.72, 0.24, 9, 0.24)
+    for (let j = 0; j < 7; j++) {
+      const z = -4.5 + j * 3.4
+      box(0x411f2a, 11.92 * side, 4.5, z, 0.14, 8, 3.2)
+      for (const d of [-1, 1]) box(gold, 11.79 * side, 4.5, z + d * 1.5, 0.07, 7.9, 0.042)
+      for (let i = -2; i <= 2; i++)
+        put('rod', paper, side * 11.67, 4, z + i * 0.11, 0.046, 1.3 - Math.abs(i) * 0.2, 0.046)
+    }
+    for (let i = 0; i < 6; i++) {
+      box(oak, side * 10.96, 3.8, -4.5 + i * 1.92, 2, 0.3, 1.92)
+      box(velvet, side * 9.98, 4.32, -4.5 + i * 1.92, 0.14, 0.91, 1.91)
+      box(gold, side * 9.98, 4.81, -4.5 + i * 1.92, 0.2, 0.07, 1.93)
+    }
+  }
+  for (let j = -30; j <= 30; j++) {
+    const x = j * 0.3,
+      y = 8.2 + 0.83 * Math.cos(j * 0.068)
+    ball(velvet, x, y, 6.85, 0.32, 1.28, 0.32)
+    ball(gold, x, y - 1.22, 6.86, 0.17, 0.09, 0.17)
+  }
+  box(velvet, 0, -0.1, 7.7625, 24, 0.2, 1.525)
+  for (let i = 0; i < 6; i++) {
+    const z = 9 + i * 0.95,
+      y = 0.17 * i
+    box(0x681c31, 0, y - 0.15, z, 24, 0.3, 0.95)
+    for (const x of [-7.2, -0.47, 0.47, 7.2]) box(gold, x, y + 0.005, z, 0.025, 0.01, 0.95)
+    for (const x of [-8.8, 0, 8.8]) box(paper, x, y - 0.025, z - 0.476, x ? 4 : 1, 0.04, 0.025)
+  }
+  box(0x681c31, 0, 0.7, 16.1125, 24, 0.3, 3.775)
+  box(0x361d29, 0, 5, 18.1, 24, 10, 0.2)
+  for (let i = -2; i <= 2; i++) {
+    const x = i * 4.6
+    for (const d of [-1, 1]) {
+      box(i % 2 ? oak : velvet, x + d * 0.88, 2.4, 17.9, 1.72, 3.1, 0.13)
+      box(gold, x + d * 0.13, 2.15, 17.78, 0.04, 0.5, 0.08)
+      box(gold, x + d * 1.79, 2.4, 17.8, 0.05, 3.1, 0.07)
+    }
+    for (let j = 0; j <= 16; j++) {
+      const a = (Math.PI * j) / 16
+      line(
+        gold,
+        [x, 3.96, 17.81],
+        [x + 1.82 * Math.cos(a), 3.96 + 1.82 * Math.sin(a), 17.81],
+        0.024,
+      )
+    }
+    ball(paper, x, 3.96, 17.73, 0.23, 0.23, 0.16)
+  }
+  box(oak, 0, 0.12, 6.15, 2.1, 0.24, 1.5)
+  box(gold, 0, 0.25, 6.88, 2.1, 0.036, 0.05)
+  for (const { x, y, z } of audience) {
+    shadow(x, y, z - 0.06, 1.34, 1)
+    box(oak, x, y + 0.25, z, 0.48, 0.48, 0.45)
+    ball(velvet, x, y + 0.48, z, 0.34, 0.1, 0.31)
+    ball(velvet, x, y + 0.91, z + 0.25, 0.33, 0.51, 0.11)
+    for (const d of [-1, 1]) box(oak, x + d * 0.32, y + 0.62, z, 0.065, 0.11, 0.62)
+  }
+  for (const seat of seats) {
+    const { x, z, name } = seat
+    shadow(x, 0, z, 1.85, 1.8)
+    if (name === 'percussion') {
+      put('rod', oak, x, 0.62, z + 0.45, 0.39, 0.7, 0.39)
+      put('rod', paper, x, 0.99, z + 0.45, 0.41, 0.04, 0.41)
+      continue
+    }
+    box(oak, x, 0.49, z, 0.55, 0.11, 0.53)
+    ball(velvet, x, 0.91, z - 0.24, 0.27, 0.34, 0.075)
+    for (const d of [-1, 1])
+      for (const k of [-1, 1]) box(oak, x + d * 0.2, 0.24, z + k * 0.19, 0.05, 0.48, 0.05)
+    put('rod', ink, deskX(seat), 0.54, z + 0.66, 0.022, 1.08, 0.022)
+    box(ink, deskX(seat), 1.12, z + 0.66, 0.59, 0.38, 0.04, -0.25)
+    box(paper, deskX(seat), 1.13, z + 0.63, 0.52, 0.32, 0.012, -0.25)
+  }
+  end()
+}

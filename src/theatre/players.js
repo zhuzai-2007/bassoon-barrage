@@ -1,0 +1,231 @@
+import { audience, seats } from './world.js'
+import { batch, ink, velvet, gold, paper, oak } from './hall.js'
+const hair = [0x291923, 0x573231, 0x18172b, 0x927774, 0xb88752, 0x3e2425]
+const skin = [0xffcca1, 0xd99d76, 0x975842, 0xe7af82, 0xc38862]
+const suits = [0x25314e, 0x632542, 0x24515a, 0x744330, 0x432951, 0x273443, 0x672135, 0x34473a]
+function profile(i) {
+  let n = Math.imul(i + 741, 0x7feb352d)
+  n = Math.imul(n ^ (n >>> 15), 0x846ca68b)
+  const pick = (a) => {
+    n = (Math.imul(n, 1664525) + 1013904223) >>> 0
+    return a[n % a.length]
+  }
+  return {
+    hair: pick(hair),
+    skin: pick(skin),
+    suit: pick(suits),
+    style: n % 7,
+    h: 0.94 + ((n >>> 8) % 16) * 0.01,
+  }
+}
+const looks = Array.from({ length: 142 }, (_, i) => profile(i))
+export function cast(scene) {
+  const { begin, put, line, end, shadow } = batch(scene)
+  function draw(w, frustum) {
+    begin()
+    shadow(w.x, w.y, w.z, 1.42, 1.24)
+    function person(i, seat, spectator) {
+      const { x, z, name, voice } = seat
+      if (!frustum.intersectsSphere({ center: { x, y: (seat.y || 0) + 1, z }, radius: 1.85 }))
+        return
+      const { hair: tone, skin: c, suit, style, h } = looks[i],
+        coat = spectator ? suit : i % 2 ? 0x1b3542 : 0x222038
+      const angle = spectator ? Math.PI : Math.atan2(-x, 6.2 - z)
+      const ca = Math.cos(angle),
+        sa = Math.sin(angle),
+        y = seat.y || 0
+      const scale = spectator ? 0.8 : 1.06
+      const at = (a, b, d) => [
+        x + scale * (a * ca + d * sa),
+        y + scale * b,
+        z + scale * (d * ca - a * sa),
+      ]
+      const ball = (col, a, b, d, l, k, r, roll = 0) =>
+        put('ball', col, ...at(a, b, d), l * scale, k * scale, r * scale, 0, angle, roll)
+      const join = (col, a, b, r) => line(col, at(...a), at(...b), r * scale)
+      const state = w.people[i],
+        watch = spectator && state.attention > w.time
+      const turn = watch
+        ? Math.max(-1.17, Math.min(1.17, Math.atan2(x - w.x, z - w.z)))
+        : 0.08 * Math.sin(w.time + i)
+      const percussion = name === 'percussion',
+        hip = percussion ? 0.99 : spectator ? 0.72 : 0.6
+      const neck = hip + 0.71 * h,
+        cy = neck + 0.29 + (spectator && state.reaction > w.time ? 0.05 * Math.sin(w.time * 13) : 0)
+      const face = (col, a, b, d, l, k, r) =>
+        put(
+          'ball',
+          col,
+          ...at(
+            a * Math.cos(turn) + d * Math.sin(turn),
+            cy + b,
+            0.05 + d * Math.cos(turn) - a * Math.sin(turn),
+          ),
+          l * scale,
+          k * scale,
+          r * scale,
+          0,
+          angle + turn,
+        )
+      ball(coat, 0, hip + 0.33, 0, 0.27, 0.45 * h, 0.215)
+      ball(paper, 0, neck - 0.17, 0.18, 0.111, 0.155, 0.041)
+      face(c, 0, 0, 0, 0.308, 0.336, 0.29)
+      face(tone, 0, 0.22, -0.04, 0.333, 0.19, 0.291)
+      face(tone, 0, 0.06, -0.169, 0.305, style === 2 ? 0.37 : 0.25, 0.18)
+      if (style === 1 || style === 6) face(tone, 0, 0.376, -0.14, 0.175, 0.16, 0.17)
+      if (style === 4 || style === 3) face(tone, 0.114, 0.24, 0.17, 0.216, 0.142, 0.101)
+      const blink = (w.time + i * 0.47) % 4.3 < 0.12 ? 0.14 : 1
+      face(0x762f32, 0, -0.148, 0.257, 0.057, 0.018, 0.02)
+      face(c, 0, -0.065, 0.28, 0.043, 0.043, 0.044)
+      for (const d of [-1, 1]) {
+        face(c, d * 0.299, -0.04, 0, 0.064, 0.081, 0.06)
+        face(tone, d * 0.253, 0.108, 0.049, 0.085, style === 5 ? 0.26 : 0.136, 0.185)
+        face(paper, d * 0.116, 0.01, 0.254, 0.084, 0.095 * blink, 0.043)
+        face(ink, d * 0.116, 0.01, 0.29, 0.043, 0.062 * blink, 0.021)
+        face(tone, d * 0.118, 0.126, 0.235, 0.08, 0.017, 0.022)
+        if (style === 1 || style === 3)
+          put(
+            'ring',
+            gold,
+            ...at(
+              d * 0.125 * Math.cos(turn) + 0.317 * Math.sin(turn),
+              cy + 0.01,
+              0.05 + 0.317 * Math.cos(turn) - d * 0.125 * Math.sin(turn),
+            ),
+            0.107 * scale,
+            0.11 * scale,
+            0.1 * scale,
+            0,
+            angle + turn,
+          )
+        ball(i % 2 ? velvet : gold, d * 0.044, neck - 0.057, 0.214, 0.067, 0.055, 0.025, d * 0.29)
+        const k = [d * 0.136, hip, percussion ? 0.09 : 0.364]
+        join(ink, [d * 0.136, hip, 0], k, 0.11)
+        join(ink, k, [d * 0.14, 0.12, k[2] + 0.03], 0.09)
+        ball(ink, d * 0.14, 0.097, k[2] + 0.106, 0.1, 0.087, 0.17)
+      }
+      const hands = [
+        [0.16, hip + 0.14, 0.33],
+        [-0.16, hip + 0.14, 0.33],
+      ]
+      if (spectator) {
+        if (state.heard > 0.3 && state.quality / state.heard > 0.7 && state.reaction > w.time) {
+          const spread = 0.056 + 0.12 * Math.abs(Math.sin(w.time * 10 + i))
+          hands[0] = [spread, neck - 0.21, 0.36]
+          hands[1] = [-spread, neck - 0.21, 0.36]
+        }
+      } else if (percussion) {
+        for (let j = 0; j < 2; j++) {
+          hands[j] = [(j ? 1 : -1) * 0.2, 1.3, 0.25]
+          join(gold, hands[j], [(j ? 1 : -1) * 0.08, 1.12, 0.59], 0.018)
+        }
+      } else {
+        const lift = w.lifts[voice] || 0,
+          silver = 0xcbd7da,
+          low = 1 - lift
+        const base = cy - 0.148 - 0.29 * low
+        const point = (a, b, d) => [a, base + b - low * d * 0.23, 0.315 + d]
+        const pipe = (col, a, b, r) => join(col, point(...a), point(...b), r)
+        const grip = (a, b) => {
+          hands[0] = point(...a)
+          hands[1] = point(...b)
+        }
+        const bell = (a, b, d, size, tilt = 0, col = gold) =>
+          put(
+            'bell',
+            col,
+            ...at(...point(a, b, d)),
+            size * scale,
+            size * 1.48 * scale,
+            size * scale,
+            tilt,
+            angle,
+          )
+        if (name === 'flute' || name === 'piccolo') {
+          const l = name === 'flute' ? 0.83 : 0.54
+          pipe(silver, [-0.14, 0, 0], [l, 0, 0.18], 0.029)
+          for (let j = 0; j < 8; j++)
+            ball(
+              silver,
+              ...point(l * (0.2 + j * 0.1), 0.029, 0.05 + j * 0.017),
+              0.026,
+              0.022,
+              0.027,
+            )
+          grip([l * 0.78, 0, 0.14], [l * 0.2, 0, 0.05])
+        } else if (
+          ['clarinet', 'bassClarinet', 'oboe', 'bassoon'].includes(name) ||
+          name.endsWith('Sax')
+        ) {
+          const sax = name.endsWith('Sax'),
+            bass = name === 'bassoon',
+            length = name === 'bassClarinet' || bass ? 1.11 : 0.83
+          pipe(ink, [0, 0, 0], [0.035, -0.135, 0.068], 0.02)
+          pipe(
+            sax ? gold : bass ? oak : ink,
+            [0.035, -0.135, 0.068],
+            [0.18, -length, 0.38],
+            bass ? 0.069 : 0.046,
+          )
+          for (let j = 0; j < 9; j++) {
+            const t = j / 9
+            ball(
+              silver,
+              ...point(0.034 + t * 0.15, -0.145 - (length - 0.145) * t, 0.117 + t * 0.315),
+              0.024,
+              0.017,
+              0.017,
+            )
+          }
+          if (bass) pipe(oak, [0.185, -1.11, 0.38], [0.42, 0.51, 0.39], 0.065)
+          else if (sax || name === 'bassClarinet') {
+            pipe(gold, [0.18, -length, 0.38], [0.18, -length, 0.59], 0.055)
+            pipe(gold, [0.18, -length, 0.59], [0.18, 0.23 - length, 0.6], 0.054)
+            bell(0.18, 0.27 - length, 0.61, 0.146, 0.36)
+          } else bell(0.18, -length, 0.38, 0.095, Math.PI - 0.39, ink)
+          grip([0.131, -length * 0.68, 0.273], [0.064, -length * 0.34, 0.156])
+        } else if (name === 'trumpet' || name.endsWith('Trombone') || name === 'trombone') {
+          const l = name === 'trumpet' ? 0.62 : 0.94
+          pipe(gold, [0, 0, 0], [0, 0, l], 0.028)
+          pipe(gold, [0, -0.137, 0.13], [0, -0.137, l], 0.027)
+          pipe(gold, [0, -0.137, 0.13], [0, 0, 0.13], 0.022)
+          for (let j = 0; j < 3; j++)
+            pipe(silver, [0, 0.06, 0.25 + j * 0.063], [0, -0.17, 0.25 + j * 0.063], 0.023)
+          bell(0, 0, l, 0.151, Math.PI / 2)
+          grip([0, 0.03, 0.32], [0, -0.13, 0.25])
+        } else {
+          const size = name === 'tuba' ? 0.405 : name === 'horn' ? 0.237 : 0.311
+          pipe(gold, [0, 0, 0], [-0.18, -0.21, 0.08], 0.028)
+          for (let k = 0; k < 3; k++)
+            put(
+              'ring',
+              gold,
+              ...at(...point(0, -0.44, 0.15 + k * 0.043)),
+              scale * (size - k * 0.055),
+              scale * (size - k * 0.055),
+              scale * 0.41,
+              0,
+              angle,
+            )
+          pipe(gold, [size, -0.46, 0.15], [size, 0.01, 0.15], 0.051)
+          bell(size, 0.07, 0.15, size * 0.61)
+          grip([0.21, -0.37, 0.18], [-0.18, -0.24, 0.115])
+        }
+      }
+      for (let j = 0; j < 2; j++) {
+        const d = j ? -1 : 1,
+          elbow = [d * 0.31, neck - 0.44, 0.13]
+        join(coat, [d * 0.185, neck - 0.1, 0.01], elbow, 0.099)
+        ball(coat, ...elbow, 0.1, 0.102, 0.099)
+        join(coat, elbow, hands[j], 0.081)
+        ball(c, ...hands[j], 0.082, 0.091, 0.076)
+      }
+    }
+    audience.forEach((p, i) => person(i, p, true))
+    seats.forEach((p, i) => {
+      if (p.voice !== 0 && p.voice !== 6) person(i + 96, p, false)
+    })
+    end()
+  }
+  return draw
+}

@@ -1,0 +1,311 @@
+import { dt, theatre, step, interact, seats, blocked } from './world.js'
+import {
+  ferry,
+  groups,
+  keyPitch,
+  keyName,
+  label,
+  choose,
+  repertoire,
+  rehearsal,
+  titles,
+} from './music.js'
+import { sampler } from './audio.js'
+const $ = (id) => document.getElementById(id),
+  canvas = $('stage'),
+  world = theatre(),
+  keys = new Set(),
+  held = []
+let ctx,
+  audio,
+  run,
+  worker,
+  paused = false,
+  busy = false,
+  yaw = 0.49,
+  elevation = 0.38,
+  zoom = 7.3,
+  drag,
+  last = 0,
+  acc = 0,
+  attack = 0,
+  frame = 0
+const soloists = titles.map((_, i) => seats.find((s) => s.voice === i))
+const options = $('programme')
+repertoire.forEach((s, i) => options.add(new Option(s.title + ' · ' + s.bpm + ' BPM', i)))
+titles.forEach((t, i) => {
+  if (i) $('section').add(new Option(t, i))
+})
+for (const el of [options, $('section')]) el.onchange = () => canvas.focus()
+function clear() {
+  keys.clear()
+  held.length = 0
+  audio?.silence()
+}
+function pause() {
+  if (!audio) return
+  paused = !paused
+  clear()
+  last = ctx.currentTime
+  acc = 0
+  $('pause').textContent = paused ? '继续' : '暂停'
+  if (!paused) ctx.resume()
+  canvas.focus()
+}
+$('pause').onclick = pause
+window.onblur = () => {
+  clear()
+  if (run && !paused) pause()
+}
+document.onvisibilitychange = () => {
+  if (document.hidden && audio && !paused) pause()
+}
+window.onkeydown = (e) => {
+  if (!audio || e.target instanceof HTMLSelectElement || e.metaKey || e.altKey || e.ctrlKey) return
+  const code = e.code
+  if (code === 'Escape' && !e.repeat) {
+    pause()
+    return
+  }
+  if (paused || e.repeat) return
+  if (code === 'Space') e.preventDefault()
+  keys.add(code)
+  if (code === 'KeyF') interact(world)
+  const cue = { KeyQ: 1, KeyR: 2, KeyT: 3, KeyG: 0 }[code]
+  if (run?.score.octet && cue !== undefined) choose(run, cue)
+  const pitch = keyPitch(code, e.shiftKey)
+  if (pitch) held.push({ code, pitch, id: ++attack })
+}
+window.onkeyup = (e) => {
+  keys.delete(e.code)
+  const i = held.findIndex((n) => n.code === e.code)
+  if (i >= 0) held.splice(i, 1)
+}
+canvas.onpointerdown = (e) => {
+  drag = [e.clientX, e.clientY]
+  canvas.setPointerCapture(e.pointerId)
+}
+canvas.onpointermove = (e) => {
+  if (!drag) return
+  yaw -= (e.clientX - drag[0]) * 0.006
+  elevation = Math.max(0.12, Math.min(1.14, elevation + (e.clientY - drag[1]) * 0.005))
+  drag = [e.clientX, e.clientY]
+}
+canvas.onpointerup = canvas.onpointercancel = () => (drag = null)
+canvas.onwheel = (e) => {
+  zoom = Math.max(3.8, Math.min(12, zoom + e.deltaY * 0.006))
+}
+function finish() {
+  const { right, miss, wrong, over, bars, entries, score } = run
+  const total = right + miss + wrong,
+    most = bars.reduce((a, b, i) => (b > (bars[a] || 0) ? i : a), 0)
+  $('report').textContent =
+    (total ? '音高吻合 ' + Math.round((100 * right) / total) + '%' : '尚未进入分谱') +
+    ' · 错音 ' +
+    wrong.toFixed(1) +
+    ' 秒 · 未响 ' +
+    miss.toFixed(1) +
+    ' 秒 · 休止多吹 ' +
+    over.toFixed(1) +
+    ' 秒' +
+    (score.octet ? ' · 回应 ' + entries + ' 次' : '') +
+    (bars[most] ? ' · 重练第 ' + (most + 1) + ' 小节' : '')
+  run = null
+  options.disabled = $('section').disabled = false
+  $('desk').hidden = true
+  $('review').hidden = false
+  $('rehearsal').textContent = '开始排练'
+  clear()
+}
+$('dismiss').onclick = () => {
+  $('review').hidden = true
+  canvas.focus()
+}
+$('rehearsal').onclick = () => {
+  if (paused) pause()
+  if (run) {
+    finish()
+    return
+  }
+  clear()
+  run = rehearsal(repertoire[+options.value])
+  last = ctx.currentTime
+  acc = 0
+  options.disabled = $('section').disabled = true
+  $('desk').hidden = false
+  $('review').hidden = true
+  $('rehearsal').textContent = '结束排练'
+  $('help').textContent =
+    (run.score.octet ? 'Q 木管　R 铜管　T 全体　G 收音　·　第二拍过半前选择' : '长号与巴松二重奏') +
+    '　·　⇧ 升八度　·　休止松键'
+  $('strip').replaceChildren()
+  $('strip').dataset.page = ''
+  canvas.focus()
+}
+function panel() {
+  $('msg').textContent = world.time < world.until ? world.message : ''
+  canvas.dataset.beat = String(run?.beat ?? '')
+  canvas.dataset.pitch = String(world.voices[0]?.m || 0)
+  canvas.dataset.voices = world.voices
+    .map((n, i) => (n ? i : null))
+    .filter((i) => i != null)
+    .join(',')
+  canvas.dataset.frames = String(frame)
+  canvas.dataset.z = String(world.z)
+  if (!run) {
+    $('place').textContent =
+      world.z >= 14.22
+        ? '后排通廊'
+        : world.z >= 7.5
+          ? '观众席 · F 询问附近观众'
+          : world.z < -7.5
+            ? '后台 · 由两侧门返回'
+            : '舞台 · 绕过指挥台前往观众席'
+    $('stats').textContent = '滑管接触 ' + world.hits + '　手肘接触 ' + world.elbows
+    return
+  }
+  const { beat, score, locked, answer, choice, held: duration } = run,
+    first = Math.max(0, Math.floor(beat / 4) * 4),
+    strip = $('strip')
+  if (strip.dataset.page !== String(first)) {
+    strip.dataset.page = String(first)
+    strip.replaceChildren()
+    let start = first
+    function add(m, at, end) {
+      const item = document.createElement('div'),
+        name = document.createElement('small')
+      item.style.left = (at - first) * 12.5 + '%'
+      item.style.width = (end - at) * 12.5 + '%'
+      item.dataset.at = at
+      item.dataset.end = end
+      item.textContent = keyName(m)
+      name.textContent = label(m)
+      item.append(name)
+      strip.append(item)
+    }
+    for (const n of score.notes)
+      if (!n.voice && n.end > first && n.at < first + 8) {
+        if (start < n.at) add(0, start, n.at)
+        start = Math.min(n.end, first + 8)
+        add(n.m, Math.max(first, n.at), start)
+      }
+    if (start < Math.min(score.beats, first + 8)) add(0, start, Math.min(score.beats, first + 8))
+  }
+  for (const item of strip.children)
+    item.classList.toggle('on', beat >= +item.dataset.at && beat < +item.dataset.end)
+  strip.style.setProperty('--cursor', Math.max(0, beat - first) * 12.5 + '%')
+  $('beat').textContent =
+    beat < 0
+      ? '准备拍 ' + Math.ceil(-beat)
+      : '第 ' + (first / 4 + 1) + ' 小节　' + (1 + Math.floor(beat % 4)) + ' / 4'
+  $('cue').textContent = !score.octet
+    ? '巴松分谱'
+    : blocked(world, { x: 0, z: 6.2 })
+      ? '后墙挡住了指挥视线'
+      : !locked
+        ? (duration >= 0.18 ? '指挥已听见' : '巴松领奏') + ' · ' + groups[choice]
+        : answer
+          ? groups[answer] + (run.answered ? '应答中' : '准备进入') + ' · 下轮 ' + groups[choice]
+          : duration < 0.18
+            ? '乐团等待下一句'
+            : '独奏 · 下轮 ' + groups[choice]
+}
+// Musical transport is independent of render requests. Never queue stale world snapshots.
+function pulse() {
+  if (paused || !audio) return
+  const now = ctx.currentTime
+  acc += now - last
+  last = now
+  if (acc > 0.65) {
+    pause()
+    return
+  }
+  const key = held.at(-1),
+    voice = +$('section').value
+  const input = {
+    x:
+      +(keys.has('KeyD') || keys.has('ArrowRight')) -
+      Number(keys.has('KeyA') || keys.has('ArrowLeft')),
+    z:
+      +(keys.has('KeyS') || keys.has('ArrowDown')) -
+      Number(keys.has('KeyW') || keys.has('ArrowUp')),
+    pitch: key?.pitch,
+    id: key?.id,
+    duck: keys.has('Space'),
+    sit: keys.has('KeyE'),
+    test:
+      !run && keys.has('KeyI')
+        ? { voice, m: [0, 69, 70, 70, 57, 70, 53, 46][voice], id: 'test' }
+        : null,
+  }
+  while (acc >= dt) {
+    step(world, input, run)
+    acc -= dt
+    if (run && run.beat >= run.score.beats) {
+      finish()
+      return
+    }
+  }
+  for (let i = 0; i < 8; i++) {
+    const s = soloists[i],
+      dx = s.x - world.x,
+      dz = s.z - world.z,
+      d = Math.hypot(dx, dz)
+    audio.play(
+      i,
+      world.voices[i],
+      i ? (run?.score.octet ? 0.62 : 1) / (1 + 0.025 * d * d) : 1,
+      i ? (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / (d || 1) : 0,
+      !!i && blocked(world, s),
+    )
+  }
+}
+function render() {
+  if (!busy && !paused) {
+    busy = true
+    worker.postMessage({
+      w: world,
+      yaw,
+      elevation,
+      zoom,
+      size: [innerWidth, innerHeight, devicePixelRatio],
+    })
+  }
+  requestAnimationFrame(render)
+}
+function fail(msg) {
+  $('error').textContent = msg
+  $('intro').hidden = false
+  audio?.silence()
+  paused = true
+}
+$('start').onclick = async () => {
+  $('start').disabled = true
+  $('error').textContent = '乐手正在入座…'
+  try {
+    ctx = new AudioContext({ latencyHint: 'interactive' })
+    await ctx.resume()
+    worker = new Worker('./dist/worker.js', { type: 'module' })
+    worker.onerror = (e) => fail(e.message)
+    const ready = new Promise((resolve, reject) => {
+      worker.onmessage = (e) => (e.data.error ? reject(Error(e.data.error)) : resolve(true))
+    })
+    const off = canvas.transferControlToOffscreen()
+    worker.postMessage({ canvas: off }, [off])
+    const [sound] = await Promise.all([sampler(ctx), ready])
+    worker.onmessage = (e) => {
+      if (e.data.error) return fail(e.data.error)
+      busy = false
+      frame++
+    }
+    audio = sound
+    last = ctx.currentTime
+    $('intro').hidden = true
+    canvas.focus()
+    setInterval(pulse, 8)
+    setInterval(panel, 40)
+    render()
+  } catch (e) {
+    fail('无法进入剧院 · ' + e.message)
+  }
+}

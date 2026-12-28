@@ -1,0 +1,124 @@
+import * as T from 'three'
+import { musician, bassoon, trombone } from '../../public/stage.js'
+import { brass, floor } from './world.js'
+import { hall } from './hall.js'
+import { cast } from './players.js'
+
+export function renderer(canvas) {
+  const engine = new T.WebGLRenderer({ canvas, antialias: false, alpha: false })
+  const gl = engine.getContext(),
+    ext = gl.getExtension('WEBGL_debug_renderer_info')
+  const software = ext && /swiftshader|llvmpipe/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(45, 1, 0.07, 65)
+  scene.background = new T.Color(0x1d101e)
+  scene.fog = new T.FogExp2(0x321326, 0.026)
+  scene.add(new T.HemisphereLight(0xffefde, 0x8e627a, 1.46))
+  for (const [x, y, z, c, i] of [
+    [3, 8, 5, 0xffdeb5, 2.12],
+    [-6, 5, -5, 0xffb87b, 1.1],
+    [-1, 3, 11, 0xb1c7ff, 0.56],
+  ]) {
+    const l = new T.DirectionalLight(c, i)
+    l.position.set(x, y, z)
+    scene.add(l)
+  }
+  hall(scene)
+  const draw = cast(scene),
+    b = musician(scene, 1, 0, 0, false),
+    t = musician(scene, 0, brass.x, brass.z, false),
+    c = musician(scene, 2, 0, 6.2, false)
+  const instrument = bassoon(b.upper),
+    horn = trombone(t.upper),
+    V = T.Vector3
+  for (const m of [b, t, c]) m.grin.visible = false
+  t.p.rotation.y = -Math.PI / 2
+  t.head.position.set(0, 1.288, 0)
+  horn.g.position.set(0.398, 1.069, 0.215)
+  c.p.rotation.y = Math.PI
+  c.p.position.y = 0.24
+  c.upper.position.y = 1.19
+  c.head.position.set(0, 1.128, 0)
+  const baton = new T.Mesh(
+    new T.CylinderGeometry(0.009, 0.013, 0.79, 8),
+    new T.MeshBasicMaterial({ color: 0xffefda }),
+  )
+  c.upper.add(baton)
+  const frustum = new T.Frustum(),
+    projection = new T.Matrix4()
+  let width, height
+  return ({ w, yaw, elevation, zoom, size }) => {
+    if (width !== size[0] || height !== size[1]) {
+      ;[width, height] = size
+      engine.setPixelRatio(Math.min(size[2], software ? 850 / width : 1.5))
+      engine.setSize(width, height, false)
+      camera.aspect = width / height
+      camera.updateProjectionMatrix()
+    }
+    b.p.position.set(w.x, w.y, w.z)
+    b.p.rotation.y = w.yaw
+    b.upper.position.y = 0.78 + 0.53 * w.stand
+    const d = w.duck,
+      by = 1.086 - 0.68 * d
+    b.head.position.set(0.55 * d, by, 0.24 * d)
+    b.head.rotation.set(0.6 * d, 1, -0.34 * d)
+    b.body.rotation.z = -1.05 * d
+    instrument.rotation.set(-0.5 * (1 - d), 1.46 * d, -0.31 + 1.2 * d)
+    instrument.position
+      .set(0.382 + 0.728 * d, by - 0.218 + 0.1 * d, 0.238 + 0.532 * d)
+      .sub(new V(-0.648, 0.039, 0).applyQuaternion(instrument.quaternion))
+    const support = (x, z) => floor(w.z - x * Math.sin(w.yaw) + z * Math.cos(w.yaw)) - w.y
+    for (let j = 0; j < 2; j++) {
+      const grip = new V(j ? -0.08 : -0.122, j ? -0.79 : -0.321, j ? 0.112 : -0.055)
+        .applyQuaternion(instrument.quaternion)
+        .add(instrument.position)
+      b.limbs[1 - j](grip.toArray(), w.stand, d, w.walk ? Math.sin(w.stride) : 0, support)
+    }
+    b.skin.color.copy(b.base).lerp(new T.Color(0xff6036), w.shock)
+    t.head.rotation.y = 1.08 - (w.time < w.careful ? 0.18 : 0)
+    horn.slide.position.x = 1.134 * w.slide
+    t.limbs[0]([0.542 + horn.slide.position.x, 1.011, 0.258], 0)
+    t.limbs[1]([0.595, 1.087, 0.055], 0)
+    const pattern = [
+      [0, -1],
+      [-0.85, -0.2],
+      [0.85, -0.15],
+      [0, 1],
+    ]
+    const beat = w.beat % 4,
+      k = Math.floor(beat),
+      p = beat - k,
+      f = p * p * (3 - 2 * p)
+    const [x, y] = pattern[k].map((n, j) => n + (pattern[(k + 1) % 4][j] - n) * f)
+    const hand = new V(-0.59 + x * 0.22, 0.94 + y * 0.31, 0.29)
+    c.limbs[1](hand.toArray(), 0.88)
+    const lift = w.signal ? Math.min(1, Math.max(0, (beat - 1.5) * 3), (4 - beat) * 3) : 0
+    c.limbs[0](
+      [
+        -0.42 + (w.signal === 1 ? 0.46 : w.signal === 2 ? -0.32 : 0) * lift,
+        0.85 + lift * (w.signal === 3 ? 0.57 : 0.34),
+        -0.32 - 0.31 * lift,
+      ],
+      0.88,
+    )
+    baton.rotation.z = -0.62 + x * 0.45
+    baton.position.copy(hand).add(new V(0, 0.38, 0).applyQuaternion(baton.quaternion))
+    const h = zoom * Math.cos(elevation)
+    let cz = T.MathUtils.clamp(w.z + Math.cos(yaw) * h, -13.45, 17.42)
+    if (w.z < -7.5 && cz > -7.58) cz = Math.max(-13.5, w.z - Math.abs(Math.cos(yaw) * h))
+    if (w.z > -7 && cz < -6.84) cz = -6.84
+    camera.position.set(
+      T.MathUtils.clamp(w.x + Math.sin(yaw) * h, -11.4, 11.4),
+      Math.min(9.4, w.y + 1.48 + zoom * Math.sin(elevation)),
+      cz,
+    )
+    camera.lookAt(w.x, w.y + 1.45, w.z)
+    camera.updateMatrixWorld()
+    frustum.setFromProjectionMatrix(
+      projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    )
+    draw(w, frustum)
+    engine.render(scene, camera)
+    if (software) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
+  }
+}
