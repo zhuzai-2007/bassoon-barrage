@@ -829,13 +829,139 @@
         height: 10px;
       }
     }
+    #booklet {
+      margin: auto;
+      width: min(1040px, 95vw);
+      max-height: 94vh;
+      padding: clamp(14px, 3vw, 36px);
+      border: 1px solid #b89151;
+      border-radius: 4px;
+      background: radial-gradient(ellipse at 50% 75%, #263941, #0a1723 81%);
+      box-shadow:
+        0 20px 70px #0009,
+        inset 0 0 0 6px #122330,
+        inset 0 0 0 7px #be975142;
+    }
+    #booklet::backdrop {
+      background: #090d16c9;
+    }
+    #booklet .headpiece {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    #booklet h2 {
+      margin: 0;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+    }
+    #booklet button {
+      background: #10212e;
+      color: #edd4a5;
+      border-radius: 3px;
+    }
+    #booklet #resume {
+      background: #f2d59e;
+      color: #282332;
+    }
+    #booklet button:hover {
+      color: white;
+      border-color: #ffe2a9;
+    }
+    #contents {
+      margin: 18px 0;
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    #contents button {
+      flex: auto;
+      font-size: 14px;
+    }
+    #contents button[aria-pressed='true'] {
+      border-color: #c19e69;
+      background: #513847;
+      color: white;
+    }
+    #leaf {
+      min-height: 294px;
+    }
+    #leaf .entry {
+      display: grid;
+      grid-template-columns: 6em 1fr;
+      padding: 14px 6px;
+      gap: 12px;
+      border-bottom: 1px solid #e5c89535;
+      line-height: 1.85;
+    }
+    #leaf b {
+      color: #ffd690;
+    }
+    .chairChart {
+      text-align: center;
+    }
+    .chairChart div {
+      display: flex;
+      justify-content: center;
+      gap: 4px;
+      margin: 5px 0;
+    }
+    .chairChart button {
+      font-size: 12px;
+      line-height: 1.35;
+      width: 6.9%;
+      min-height: 40px;
+      padding: 2px;
+      overflow-wrap: anywhere;
+    }
+    #booklet .family1 {
+      background: #214345;
+    }
+    #booklet .family2 {
+      background: #51333d;
+    }
+    #booklet .family4 {
+      background: #353557;
+    }
+    #booklet button.sounding {
+      background: #c49e63;
+      color: #11222a;
+    }
+    .chairChart button[aria-pressed='true'] {
+      outline: 2px solid white;
+      outline-offset: -2px;
+    }
+    .partInfo {
+      display: flex;
+      gap: 8px 24px;
+      flex-wrap: wrap;
+      margin-top: 15px;
+      border-top: 1px solid #b59663;
+      padding-top: 14px;
+      font-size: 14px;
+    }
+    @media (max-width: 720px) {
+      .chairChart div {
+        flex-wrap: wrap;
+      }
+      .chairChart button {
+        width: 18%;
+      }
+      #leaf .entry {
+        grid-template-columns: 1fr;
+        gap: 2px;
+      }
+    }
   </style>
   <canvas id="stage" tabindex="0"></canvas>
   <header>
     <a href="./">‹ 离场</a
     ><select id="programme" aria-label="曲目"></select
-    ><button class="go" id="rehearsal">开始排练</button><button id="pause">暂停</button
-    ><button id="shot">跟随 · O</button><button id="listen">换座听 · 0</button>
+    ><button class="go" id="rehearsal">开始排练</button
+    ><button id="pause" title="Esc 暂停并查看节目册">暂停</button><button id="shot">跟随 · O</button
+    ><button id="listen">换座听 · 0</button>
   </header>
   <div id="controls">
     <button id="tour">巡场校音 · 9</button>
@@ -907,6 +1033,18 @@
     ><button id="salute" hidden>看观众</button><button id="dismiss">收起</button>
   </aside>
   <div id="msg"></div>
+  <dialog id="booklet" aria-labelledby="bookTitle">
+    <div class="headpiece">
+      <div>
+        <small>港湾剧院　／　中场休息</small>
+        <h2 id="bookTitle">夜场节目册</h2>
+      </div>
+      <div><b id="leafTitle"></b><br /><small id="leafLog"></small></div>
+      <button id="resume" autofocus>继续 · Esc</button>
+    </div>
+    <nav id="contents" aria-label="节目册目录"></nav>
+    <div id="leaf"></div>
+  </dialog>
   <dialog id="parts" aria-labelledby="partsTitle">
     <small>港湾管乐团　 /　 排练总谱</small>
     <h2 id="partsTitle">潮线 · 分排</h2>

@@ -1,3 +1,4 @@
+import { booklet } from './programme.js'
 import { restoreSigns } from './dedications.js'
 import { atLift } from './gallery.js'
 import { showPart, excerpt } from './part.js'
@@ -204,6 +205,7 @@ bench.oncancel = (e) => {
   e.preventDefault()
   closeBench(false)
 }
+const readBook = booklet(world, pause)
 function pause() {
   if (!audio) return
   paused = !paused
@@ -211,6 +213,7 @@ function pause() {
   last = ctx.currentTime
   acc = 0
   $('pause').textContent = paused ? '继续' : '暂停'
+  readBook(paused, run, repertoire[+options.value])
   if (!paused) ctx.resume()
   else panel()
   canvas.focus()
@@ -297,7 +300,7 @@ $('level').onclick = () => {
 $('shot').onclick = () => switchView(shot >= 5 ? 0 : (shot + 1) % views.length)
 window.onkeydown = (e) => {
   if (!audio || e.target instanceof HTMLSelectElement || e.metaKey || e.altKey || e.ctrlKey) return
-  if (request.open || parts.open) return
+  if (request.open || parts.open || $('booklet').hasAttribute('open')) return
   const code = e.code
   if (bench.open) {
     const pitch = keyPitch(code, e.shiftKey)
@@ -305,6 +308,7 @@ window.onkeydown = (e) => {
     return
   }
   if (code === 'Escape' && !e.repeat) {
+    e.preventDefault()
     pause()
     return
   }
