@@ -1,3 +1,4 @@
+import { dedication } from './dedications.js'
 // Stable seat personalities. A witness remembers what they saw separately from intonation.
 const guests = [
   [
@@ -33,6 +34,10 @@ export function listener(i) {
   const kind = (i * 7 + Math.floor(i / 16) * 3) % guests.length
   return {
     kind,
+    wish: dedication(i),
+    signed: false,
+    replies: 0,
+    wave: -10,
     hit: '',
     witnessed: -10,
     quality: 0,
@@ -48,6 +53,27 @@ export function listener(i) {
 }
 export function feedback(a) {
   const [role, idle, elbow, good, rough] = guests[a.kind]
+  if (a.signed && !a.hit) {
+    const thanks = [
+      [
+        '这段弱奏，老师会让我再练三年。签个名吧。',
+        '这个气口我抄在节目单背面了。',
+        '我试了两拍。你们怎么还有气？',
+      ],
+      [
+        '这才叫收得住。那个右肘也该学学。',
+        '退役十年，右手还记得怎么换把。',
+        '铜管一响，我的助听器都站起来了。',
+      ],
+      ['我把糖纸攥了一整段，没舍得拆。', '这回我听出来是谁在回答你了。', '我的座椅也在跟着唱。'],
+      [
+        '今天连楼上翻谱的声音都听得见。',
+        '我把今晚的座号写给你了。',
+        '屋顶还在。明天可以再试一次。',
+      ],
+    ]
+    return role + '　「' + thanks[a.kind][a.wish.level] + '」'
+  }
   const text =
     a.hit === 'elbow'
       ? elbow

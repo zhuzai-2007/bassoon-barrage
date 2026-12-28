@@ -4,6 +4,7 @@ import { bassoon } from '../../public/stage.js'
 import { palms, keywork } from './keywork.js'
 import { hosts } from './requests.js'
 import { hornValves, trumpetValves } from './seating.js'
+import { waveAt } from './dedications.js'
 import { startle } from './listeners.js'
 import { audience, seats } from './world.js'
 import { batch, ink, velvet, gold, paper, oak } from './hall.js'
@@ -73,6 +74,7 @@ export function cast(scene, software) {
       const join = (col, a, b, r) => line(col, at(...a), at(...b), r * scale)
       const state = w.people[i],
         cheering = spectator && state.clap >= 0,
+        wave = spectator && !cheering ? waveAt(state, w.time) : 0,
         surprise = spectator ? startle(state, w.time) : 0,
         watch = spectator && (state.attention > w.time || surprise > 0)
       const turn = watch
@@ -116,7 +118,7 @@ export function cast(scene, software) {
       face(tone, 0, 0.06, -0.169, 0.305, style === 2 ? 0.37 : 0.25, 0.18)
       if (!seat.coat && (style === 1 || style === 6)) face(tone, 0, 0.376, -0.14, 0.175, 0.16, 0.17)
       if (style === 4 || style === 3) face(tone, 0.114, 0.24, 0.17, 0.216, 0.142, 0.101)
-      if (distant && spectator && state.clap < 0 && rise === 0) {
+      if (distant && spectator && !wave && state.clap < 0 && rise === 0) {
         if (camera.z < z)
           for (const d of [-1, 1]) face(ink, d * 0.116, 0.01, 0.278, 0.048, 0.059, 0.025)
         for (const d of [-1, 1])
@@ -146,7 +148,7 @@ export function cast(scene, software) {
           ball(paper, d * 0.094, neck - 0.102, 0.188, 0.124, 0.047, 0.035, d * 0.52)
         if (spectator && outfit === 5)
           ball(accent, d * 0.122, neck - 0.232, 0.174, 0.046, 0.202, 0.033, -d * 0.51)
-        if (cheering) face(0xcf705b, d * 0.18, -0.087, 0.212, 0.055, 0.027, 0.019)
+        if (cheering || wave) face(0xcf705b, d * 0.18, -0.087, 0.212, 0.055, 0.027, 0.019)
         face(tone, d * 0.118, cheering ? 0.149 : 0.126, 0.235, 0.08, 0.017, 0.022)
         if (style === 1 || style === 3)
           put(
@@ -211,6 +213,25 @@ export function cast(scene, software) {
           else
             for (let j = 0; j < 2; j++)
               hands[j] = [(j ? -1 : 1) * 0.28, hip + 0.14 + 0.88 * surprise, 0.29]
+        } else if (wave > 0) {
+          const px = 0.16 + wave * (0.18 + 0.08 * Math.sin(9 * (w.time - state.wave)))
+          const py = hip + 0.14 + 1.16 * wave
+          hands[0] = [px, py, 0.34]
+          const slip = (col, offset, width, height, z) =>
+            put(
+              'box',
+              col,
+              ...at(px, py + offset * wave, z),
+              width * wave * scale,
+              height * wave * scale,
+              0.018 * scale,
+              0,
+              angle,
+            )
+          slip(paper, 0.17, 0.242, 0.36, 0.337)
+          slip(accent, 0.295, 0.245, 0.063, 0.353)
+          slip(ink, 0.206, 0.155, 0.016, 0.354)
+          slip(gold, 0.077, 0.246, 0.035, 0.354)
         } else if (state.clap >= 0) {
           const spread = 0.076 + 0.15 * Math.abs(Math.sin(state.clap * Math.PI))
           const centre = 0.047 * Math.sin(i * 1.62),
@@ -526,6 +547,11 @@ export function cast(scene, software) {
                   0.084,
                 ]
               : [d * 0.31, neck - 0.44, 0.13]
+        if (!j && wave && !surprise) {
+          elbow[0] += 0.096 * wave
+          elbow[1] += 0.615 * wave
+          elbow[2] += 0.078 * wave
+        }
         join(coat, [d * 0.185, neck - 0.1, 0.01], elbow, 0.099)
         ball(coat, ...elbow, 0.1, 0.102, 0.099)
         join(coat, elbow, hands[j], 0.081)

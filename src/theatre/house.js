@@ -1,3 +1,4 @@
+import { inscription } from './dedications.js'
 import { byVoice, deskName } from './seating.js'
 import { audience } from './world.js'
 import { feedback } from './listeners.js'
@@ -69,6 +70,9 @@ export function seatPanel(w, select) {
     const a = w.people[w.listen]
     $('seatName').textContent = ticket(w.listen)
     $('seatQuote').textContent = feedback(a)
+    $('wish').textContent = '点奏 · ' + inscription(a)
+    $('signed').textContent = '节目单 ' + w.signatures + '/96'
+    $('wish').classList.toggle('signed', a.signed)
     $('seatBalance').textContent =
       a.best == null ? '' : '此处伴奏最突出 · ' + deskName(byVoice[a.best])
     $('seatReport').textContent =
@@ -80,7 +84,7 @@ export function seatPanel(w, select) {
           '%'
         : '等待巴松声部进入'
     seats.forEach((b, i) => {
-      const style = seatState(w.people[i])
+      const style = seatState(w.people[i]) + (w.people[i].signed ? ' signed' : '')
       if (b.className !== style) b.className = style
       const current = String(i === w.listen)
       if (b.getAttribute('aria-pressed') !== current) b.setAttribute('aria-pressed', current)

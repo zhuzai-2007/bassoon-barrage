@@ -752,6 +752,28 @@
       font-size: 12px;
       padding: 5px;
     }
+    #wish {
+      color: #ffe0a2;
+      font-size: 13px;
+    }
+    #signed {
+      float: right;
+      color: #82d9bc;
+      line-height: 26px;
+    }
+    #wish.signed {
+      color: #83e5c3;
+    }
+    #seatGrid button.signed {
+      box-shadow: inset 0 -3px #ffcc6e;
+    }
+    #seatPanel {
+      max-height: calc(100vh - 110px);
+      overflow: auto;
+    }
+    body:has(footer:not([hidden])) #seatPanel {
+      max-height: calc(100vh - 282px);
+    }
     #seatPanel strong {
       font-size: 18px;
     }
@@ -827,11 +849,13 @@
     </div>
   </div>
   <div id="seatPanel" hidden>
-    <strong id="seatName"></strong>
+    <small id="signed"></small><strong id="seatName"></strong>
     <small>上方是舞台 · 点座位或用方向键试听</small>
     <div id="seatGrid"></div>
     <small>白框 当前　金 鼓掌　青 起立　红 目击碰撞</small>
     <p id="seatQuote"></p>
+    <strong id="wish"></strong>
+    <small>《潮线》按 Y 选力度，吹准并让指定席位在两小节中回应。金线标记已回赠的座位。</small>
     <button id="drape" title="演奏时也能调节舞台后墙吸声幕">放下吸声幕</button>
     <small id="seatReport"></small><small id="seatBalance"></small>
   </div>

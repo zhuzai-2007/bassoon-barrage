@@ -1,5 +1,6 @@
 import { keyMotion, newKeys } from './woodwind.js'
 import { faceStage, ride, atLift, onDeck, travelLift, deckHeight } from './gallery.js'
+import { observeWishes } from './dedications.js'
 import { overWater, sail, beacons } from './voyage.js'
 import { inviteSoloist, followTempo } from './conducting.js'
 import { lights, cueLights } from './lighting.js'
@@ -129,6 +130,7 @@ export function theatre() {
     woodKeys: byVoice.map(newKeys),
     lifts: Array(seats.length).fill(0),
     wait: Array(seats.length).fill(0),
+    signatures: 0,
     people: audience.map((_, i) => listener(i)),
     message: '',
     until: 0,
@@ -314,6 +316,9 @@ export function step(w, input, r = null) {
     w.applause = 0
     for (const a of w.people)
       Object.assign(a, {
+        callBar: -1,
+        lastReply: -1,
+        replies: a.signed ? 2 : 0,
         quality: 0,
         heard: 0,
         best: null,
@@ -367,6 +372,7 @@ export function step(w, input, r = null) {
   if (r) {
     hearBand(w, r, audience, dt)
     observe(w, r)
+    observeWishes(w, r, dt)
   } else measure(w, dt)
   if (r?.target)
     audience.forEach((p, i) => {

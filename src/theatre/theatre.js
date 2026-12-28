@@ -1,3 +1,4 @@
+import { restoreSigns } from './dedications.js'
 import { atLift } from './gallery.js'
 import { showPart, excerpt } from './part.js'
 import { embark, pierHint } from './voyage.js'
@@ -97,6 +98,11 @@ $('lineup').onclick = () => {
   editor.open()
 }
 const request = /** @type {HTMLDialogElement} */ ($('request'))
+const signatureSlot = 'bb.theatre.programmes.v1'
+try {
+  restoreSigns(world, localStorage.getItem(signatureSlot))
+} catch {}
+let savedSigns = world.signatures
 const ticketSlot = 'bb.theatre.tickets.v1'
 try {
   world.tickets = restoreTickets(localStorage.getItem(ticketSlot))
@@ -427,6 +433,9 @@ function finish() {
     (score.interactive ? ' · 回应 ' + entries + ' 次' : '') +
     (score.band ? ' · 打击乐进入 ' + run.drumEntries + ' 次' : '') +
     (bars[most] && !score.interactive ? ' · 重练第 ' + (most + 1) + ' 小节' : '') +
+    (world.signatures > run.startSigns
+      ? ' · 收到 ' + (world.signatures - run.startSigns) + ' 张节目单'
+      : '') +
     (world.elbows > run.startElbows
       ? ' · 右肘抢拍 ' + (world.elbows - run.startElbows) + ' 次'
       : '')
@@ -476,6 +485,7 @@ function beginRehearsal(score) {
   }
   run = rehearsal(score, editor.saved)
   scorePage.dataset.page = ''
+  run.startSigns = world.signatures
   run.startElbows = world.elbows
   run.breaks = world.breath.breaks
   last = ctx.currentTime
@@ -804,6 +814,15 @@ function pulse() {
       localStorage.setItem(themeSlot, JSON.stringify(world.premiere))
     } catch {}
     world.premiere = null
+  }
+  if (world.signatures !== savedSigns) {
+    savedSigns = world.signatures
+    try {
+      localStorage.setItem(
+        signatureSlot,
+        JSON.stringify(world.people.flatMap((a, i) => (a.signed ? [i] : []))),
+      )
+    } catch {}
   }
   if (run?.request) saveTickets()
   room.update(world, facing(), !!run || !!world.voices[0])
