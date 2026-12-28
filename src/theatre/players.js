@@ -3,7 +3,7 @@ import { Group, Vector3 } from 'three'
 import { bassoon } from '../../public/stage.js'
 import { palms, keywork } from './keywork.js'
 import { hosts } from './requests.js'
-import { trumpetValves } from './seating.js'
+import { hornValves, trumpetValves } from './seating.js'
 import { startle } from './listeners.js'
 import { audience, seats } from './world.js'
 import { batch, ink, velvet, gold, paper, oak } from './hall.js'
@@ -361,8 +361,66 @@ export function cast(scene, software) {
             )
           bell(0, 0, l, 0.151, Math.PI / 2)
           grip([0, 0.03, 0.32], [0, -0.13, 0.25])
+        } else if (name === 'horn') {
+          const brass = 0xca8235,
+            highlights = 0xffdb83
+          pipe(silver, [0, 0, 0], [0, 0, 0.09], 0.024)
+          pipe(gold, [0, 0, 0.09], [0.21, -0.07, 0.21], 0.016)
+          pipe(gold, [0.21, -0.07, 0.21], [0.26, -0.29, 0.2], 0.017)
+          // Main wrap, tuning slides and rotors sit in front of the left hand.
+          for (let j = 0; j < 3; j++) {
+            const r = 0.285 - j * 0.045
+            put(
+              'ring',
+              j === 1 ? brass : gold,
+              ...at(...point(0.01, -0.37, 0.19 + j * 0.024)),
+              r * scale,
+              r * scale,
+              0.27 * scale,
+              0,
+              angle,
+            )
+          }
+          const valves = hornValves(w.voices[voice]?.m)
+          for (let j = 0; j < 3; j++) {
+            const p = [0.098 - j * 0.069, -0.29 - j * 0.048, 0.242]
+            ball(brass, ...point(...p), 0.055, 0.055, 0.043)
+            ball(highlights, ...point(p[0], p[1], 0.285), 0.031, 0.031, 0.013)
+            const lift = (valves >> j) & 1
+            const lever = [p[0] + 0.058, p[1] + 0.107 - lift * 0.028, 0.26]
+            pipe(silver, p, lever, 0.012)
+            ball(silver, ...point(...lever), 0.043, 0.015, 0.023)
+            ball(c, ...point(lever[0], lever[1] + 0.024, 0.265), 0.028, 0.032, 0.027)
+            pipe(brass, p, [p[0], -0.52, 0.21], 0.014)
+          }
+          // Flare opens over the player's right side and back. Place the
+          // palm just inside the rim, not on the front of the valve block.
+          pipe(gold, [-0.27, -0.37, 0.19], [-0.29, -0.46, 0.135], 0.04)
+          const flare = at(...point(-0.402, -0.505, 0.039))
+          put(
+            'bell',
+            gold,
+            ...flare,
+            0.22 * scale,
+            0.34 * scale,
+            0.22 * scale,
+            0,
+            angle - 0.72,
+            1.86,
+          )
+          put(
+            'ring',
+            highlights,
+            ...at(...point(-0.525, -0.554, -0.068)),
+            0.22 * scale,
+            0.22 * scale,
+            0.115 * scale,
+            0.29,
+            angle - 2.29,
+          )
+          grip([0.167, -0.225, 0.165], [-0.476, -0.54, -0.038])
         } else {
-          const size = name === 'tuba' ? 0.405 : name === 'horn' ? 0.237 : 0.311
+          const size = name === 'tuba' ? 0.405 : 0.311
           pipe(gold, [0, 0, 0], [-0.18, -0.21, 0.08], 0.028)
           for (let k = 0; k < 3; k++)
             put(

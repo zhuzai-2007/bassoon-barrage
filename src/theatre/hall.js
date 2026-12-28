@@ -1,3 +1,4 @@
+import { wings } from './wings.js'
 import { staticScene } from './visibility.js'
 import * as T from 'three'
 import { seats, audience, deskX, stool } from './world.js'
@@ -76,6 +77,7 @@ export function hall(scene, software) {
   for (let i = 0; i < 96; i++)
     box([0xb06b43, 0xb7774a, 0xa65e3b, 0xaf6940][i % 4], i * 0.25 - 11.875, -0.1, 0, 0.248, 0.2, 14)
   box(oak, 0, -0.14, -10.5, 24, 0.28, 7)
+  wings(put)
   box(0x492636, 0, 5, -14.1, 24, 10, 0.2)
   box(0x68332e, 0, 5, -7.25, 19.2, 10, 0.5)
   box(0x321c2a, 0, 10, 2, 24, 0.3, 32)

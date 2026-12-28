@@ -92,3 +92,13 @@ export function deskName(s) {
   if (s.name === 'percussion') return name
   return name + (seats.some((p) => p.name === s.name && p.part) ? ' ' + (s.part + 1) : '')
 }
+
+// One playable F-side fingering per concert pitch. Skip the flat seventh
+// partial. For each distance below the next open harmonic use a valve mask.
+const openHorn = [41, 48, 53, 57, 60, 65, 67, 69, 72, 74, 76, 77]
+const hornDrop = [0, 2, 1, 3, 6, 5, 7]
+export function hornValves(m) {
+  const pitch = Math.round(m)
+  const open = openHorn.find((n) => n >= pitch)
+  return hornDrop[open - pitch] ?? 0
+}

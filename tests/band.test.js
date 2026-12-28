@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { byVoice, auditions, trumpetValves } from '../src/theatre/seating.js'
+import { byVoice, auditions, trumpetValves, hornValves } from '../src/theatre/seating.js'
 import { rehearsal, choose, root } from '../src/theatre/music.js'
 import { tide } from '../src/theatre/band.js'
 import { step, theatre } from '../src/theatre/world.js'
@@ -62,4 +62,19 @@ test('band cues separate winds, brass and sustained-call percussion, release cut
     step(w, {}, r)
     assert.equal(w.voices.filter(Boolean).length, 0)
   }
+})
+
+test('F horn levers track concert pitches and hold through small tuning bends', () => {
+  const down = [0, 2, 1, 3, 3, 5, 4, 6]
+  const open = [41, 48, 53, 57, 60, 65, 67, 69, 72, 74, 76, 77]
+  for (let pitch = 40; pitch <= 64; pitch++) {
+    const mask = hornValves(pitch)
+    assert.ok(open.includes(pitch + down[mask]))
+    assert.equal(hornValves(pitch + 0.39), mask)
+    assert.equal(hornValves(pitch - 0.4), mask)
+  }
+  assert.equal(hornValves(57), 0)
+  assert.equal(hornValves(56), 2)
+  assert.equal(hornValves(55), 1)
+  assert.equal(hornValves(), 0)
 })
