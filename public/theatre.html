@@ -595,13 +595,86 @@
         top: 134px;
       }
     }
+
+    body.onTour #listen,
+    body:has(dialog[open]) #seatPanel {
+      display: none;
+    }
+    #seatPanel {
+      position: fixed;
+      left: 16px;
+      top: 86px;
+      background: linear-gradient(140deg, #111827f2, #23111cdb);
+      color: #ffeac1;
+      border: 1px solid #c9a4758a;
+      border-radius: 9px;
+      padding: 13px 16px;
+      width: 310px;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    #seatPanel strong {
+      font-size: 18px;
+    }
+    #seatPanel small {
+      display: block;
+      font-size: 12px;
+    }
+    #seatGrid {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr) 2fr repeat(7, 1fr);
+      gap: 2px;
+      margin: 9px 0;
+    }
+    #seatGrid button {
+      border: 2px solid transparent;
+      border-radius: 4px 4px 2px 2px;
+      background: #695461;
+      padding: 0;
+      height: 14px;
+    }
+    #seatGrid button:nth-child(16n + 9) {
+      margin-left: 16px;
+    }
+    #seatGrid .clap {
+      background: #eab85f;
+    }
+    #seatGrid .rise {
+      background: #5cdac6;
+    }
+    #seatGrid .witness {
+      background: #e97975;
+    }
+    #seatGrid button:hover {
+      background-color: #a88b60;
+    }
+    #seatGrid [aria-pressed='true'] {
+      border-color: white;
+    }
+    #seatQuote {
+      margin: 9px 0 0;
+      min-height: 3em;
+    }
+    @media (max-width: 1250px) {
+      body:has(footer:not([hidden]), aside:not([hidden]), .harbour) #controls {
+        top: 80px;
+      }
+    }
+    @media (max-height: 620px) {
+      #seatPanel {
+        padding: 8px 12px;
+      }
+      #seatGrid button {
+        height: 10px;
+      }
+    }
   </style>
   <canvas id="stage" tabindex="0"></canvas>
   <header>
     <a href="./">‹ 离场</a
     ><select id="programme" aria-label="曲目"></select
     ><button class="go" id="rehearsal">开始排练</button><button id="pause">暂停</button
-    ><button id="shot">跟随 · O</button>
+    ><button id="shot">跟随 · O</button><button id="listen">换座听 · 0</button>
   </header>
   <div id="controls">
     <button id="tour">巡场校音 · 9</button>
@@ -613,6 +686,14 @@
       <span id="breathe"></span>
       <div><i id="reserve"></i></div>
     </div>
+  </div>
+  <div id="seatPanel" hidden>
+    <strong id="seatName"></strong>
+    <small>上方是舞台 · 点座位或用方向键试听</small>
+    <div id="seatGrid"></div>
+    <small>白框 当前　金 鼓掌　青 起立　红 目击碰撞</small>
+    <p id="seatQuote"></p>
+    <small id="seatReport"></small><small id="seatBalance"></small>
   </div>
   <div id="soundcheck" hidden>
     <nav>

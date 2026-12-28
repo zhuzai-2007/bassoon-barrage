@@ -1,3 +1,4 @@
+import { hearBand } from './balance.js'
 import {
   stations,
   clearance,
@@ -71,6 +72,7 @@ export const dt = 1 / 120
 export function theatre() {
   return {
     tuning: null,
+    listen: null,
     secondKeys: Array(10).fill(0),
     breath: technique(),
     tickets: restoreTickets(null),
@@ -285,6 +287,7 @@ export function step(w, input, r = null) {
       Object.assign(a, {
         quality: 0,
         heard: 0,
+        best: null,
         exposure: 0,
         clap: -1,
         rise: 0,
@@ -324,8 +327,10 @@ export function step(w, input, r = null) {
     if (i !== 6 && w.lifts[i] < 0.99) w.voices[i] = null
   }
   moveKeys(w.secondKeys, w.voices[second.voice]?.m, dt)
-  if (r) observe(w, r)
-  else measure(w, dt)
+  if (r) {
+    hearBand(w, r, audience, dt)
+    observe(w, r)
+  } else measure(w, dt)
   if (r?.target)
     audience.forEach((p, i) => {
       const distance = Math.hypot(w.x - p.x, w.z - p.z),

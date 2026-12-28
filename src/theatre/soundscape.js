@@ -1,3 +1,4 @@
+import { ear } from './house.js'
 import { audience } from './world.js'
 // Short noise transients and filtered surf. No sound files or score events.
 export function soundscape(ctx, output = ctx.destination) {
@@ -69,8 +70,11 @@ export function soundscape(ctx, output = ctx.destination) {
         bus.gain.setTargetAtTime(1, ctx.currentTime, 0.02)
         quiet = false
       }
+      const seat = ear(w),
+        listener = seat || w
+      if (seat) yaw = seat.yaw
       const level =
-        Math.max(0, Math.min(1, (w.z - 16) / 12)) *
+        Math.max(0, Math.min(1, (listener.z - 16) / 12)) *
         (0.038 + 0.012 * Math.sin(w.time * 1.3) + 0.009 * Math.cos(w.time * 0.84))
       if (Math.abs(wet - level) > 0.0006 || (!level && wet)) {
         sea.gain.setTargetAtTime(level, ctx.currentTime, 0.12)
@@ -85,8 +89,8 @@ export function soundscape(ctx, output = ctx.destination) {
       w.people.forEach((a, i) => {
         const clap = Math.floor(a.clap)
         if (clap >= 0 && contacts[i] !== clap) {
-          const dx = audience[i].x - w.x,
-            dz = audience[i].z - w.z,
+          const dx = audience[i].x - listener.x,
+            dz = audience[i].z - listener.z,
             d = Math.hypot(dx, dz)
           play(
             palms[(i + clap) % 8],

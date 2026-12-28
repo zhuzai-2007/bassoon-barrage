@@ -1,3 +1,4 @@
+import { ear } from './house.js'
 import { nearbyPlayer } from './tuning.js'
 import { keywork, palms } from './keywork.js'
 import { foyer, waterfront } from './foyer.js'
@@ -227,6 +228,11 @@ export function renderer(canvas, backend = 'auto') {
       const local = (x, y, z) => new V(x, y, z).applyQuaternion(b.p.quaternion).add(b.p.position)
       camera.position.copy(local(1.13, 1.86 + 0.53 * w.stand, 3.08))
       camera.lookAt(local(0.53, 1.18 + 0.53 * w.stand, 0.34))
+    }
+    const seat = ear(w)
+    if (seat) {
+      camera.position.set(seat.x, seat.y, seat.z)
+      camera.lookAt(0, 1.7, 1.6)
     }
     if (host) {
       b.p.visible = false

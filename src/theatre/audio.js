@@ -1,3 +1,5 @@
+import { attenuation, seatGain } from './balance.js'
+import { ear } from './house.js'
 import { localPlayer } from './tuning.js'
 import { sustain } from './sustain.js'
 import { byVoice } from './seating.js'
@@ -98,24 +100,25 @@ export async function sampler(ctx, output = ctx.destination, embedded = null) {
 }
 
 export function mix(audio, world, run, yaw) {
+  const seat = ear(world),
+    listener = seat || world
+  if (seat) yaw = seat.yaw
   for (let i = 0; i < byVoice.length; i++) {
     if (!world.voices[i]) {
       audio.stop(i)
       continue
     }
-    const s = localPlayer(world, i) ?? byVoice[i],
-      dx = s.x - world.x,
-      dz = s.z - world.z,
-      d = Math.hypot(dx, dz)
+    const s = i === 0 ? world : (localPlayer(world, i) ?? byVoice[i]),
+      dx = s.x - listener.x,
+      dz = s.z - listener.z,
+      d = Math.hypot(dx, dz),
+      gain = seatGain(i, run)
     audio.play(
       i,
       world.voices[i],
-      i
-        ? ((run?.reply ?? 1) * (run?.score.band ? 0.45 : run?.score.interactive ? 0.62 : 1)) /
-            (1 + 0.025 * d * d)
-        : 1,
-      i ? (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / (d || 1) : 0,
-      !!i && blocked(world, s),
+      gain * attenuation(d * d, seat),
+      (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / (d || 1),
+      blocked(listener, s),
     )
   }
 }

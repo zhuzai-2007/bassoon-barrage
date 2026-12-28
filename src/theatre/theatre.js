@@ -1,3 +1,4 @@
+import { seatPanel, moveSeat } from './house.js'
 import { startTour, nearbyPlayer } from './tuning.js'
 import { tuner } from './tuner.js'
 import { changePlan, editDesks } from './desks.js'
@@ -222,10 +223,23 @@ $('tour').onclick = () => {
   if (!map.hidden) $('guide').click()
 }
 const views = ['跟随', '全景', '指挥', '打击乐', '观众席']
+let selectedSeat = 76
+function listenAt(i) {
+  if (world.tuning || paused || !audio) return
+  selectedSeat = i
+  if (!map.hidden) $('guide').click()
+  switchView(6)
+}
+const showSeat = seatPanel(world, listenAt)
+$('listen').onclick = () => (shot === 6 ? switchView(0) : listenAt(selectedSeat))
 function switchView(n) {
-  document.body.classList.toggle('crowd', n === 4 || n === 5)
+  world.listen = n === 6 ? selectedSeat : null
+  $('seatPanel').hidden = n !== 6
+  $('listen').textContent = n === 6 ? '回舞台 · 0' : '换座听 · 0'
+  showSeat()
+  document.body.classList.toggle('crowd', n === 4 || n === 5 || n === 6)
   shot = n
-  $('shot').textContent = (n === 5 ? '巴松' : views[n]) + ' · O'
+  $('shot').textContent = (n === 6 ? '座席' : n === 5 ? '巴松' : views[n]) + ' · O'
   canvas.focus()
 }
 $('detail').onclick = () => switchView(shot === 5 ? 0 : 5)
@@ -238,7 +252,7 @@ $('level').onclick = () => {
   if (!paused) dynamic = (dynamic + 1) % 3
   canvas.focus()
 }
-$('shot').onclick = () => switchView(shot === 5 ? 0 : (shot + 1) % views.length)
+$('shot').onclick = () => switchView(shot >= 5 ? 0 : (shot + 1) % views.length)
 window.onkeydown = (e) => {
   if (!audio || e.target instanceof HTMLSelectElement || e.metaKey || e.altKey || e.ctrlKey) return
   if (request.open || parts.open) return
@@ -254,6 +268,12 @@ window.onkeydown = (e) => {
   }
   if (paused || e.repeat) return
   if (code === 'Space') e.preventDefault()
+  if (code === 'Digit0') return $('listen').click()
+  if (shot === 6 && code.startsWith('Arrow')) {
+    e.preventDefault()
+    return listenAt(moveSeat(selectedSeat, code))
+  }
+  if (shot === 6 && /^(Key[FP])$/.test(code)) switchView(0)
   if (code === 'Digit9') return $('tour').click()
   if (code === 'Digit8') return $('lineup').click()
   if (code === 'KeyH') $('air').click()
@@ -360,6 +380,7 @@ $('rehearsal').onclick = () => {
 }
 function panel() {
   tuner(world)
+  showSeat()
   $('tour').hidden = !!run
   const air = world.breath
   $('lineup').hidden = !!run && !run.score.band
