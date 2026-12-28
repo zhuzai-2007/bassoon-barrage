@@ -341,10 +341,12 @@ function musician(scene, r, x, z, seated = true) {
   ball(suit, gold, 0, 0.77, 0.382, 0.038, 0.038, 0.024)
   for (const y of [0.175, 0.307, 0.44]) ball(suit, gold, 0, y, 0.305, 0.024, 0.024, 0.024)
   bake(suit)
-  const limbs = []
+  const limbs = [],
+    hands = []
   for (const d of [-1, 1]) {
     const sleeve = group(upper)
     const hand = group(upper)
+    hands.push(hand)
     ball(hand, h.skin, 0, 0, 0, 0.101, 0.111, 0.089)
     for (let i = 0; i < 3; i++)
       ball(hand, h.skin, 0.044, 0.046 * (i - 1), 0.057, 0.066, 0.028, 0.036)
@@ -389,7 +391,7 @@ function musician(scene, r, x, z, seated = true) {
       shoe.position.set(foot[0] + 0.019 * side, foot[1] - 0.033, k[2])
     })
   }
-  return { p, upper, body, ...h, limbs }
+  return { p, upper, body, ...h, limbs, hands }
 }
 function trombone(p) {
   const g = group(p),
@@ -465,7 +467,7 @@ function trombone(p) {
   ball(lever, ink, 0.046, 0.013, 0, 0.023, 0.02, 0.018)
   return { g, slide, lever }
 }
-function bassoon(p) {
+function bassoon(p, articulated = false) {
   const g = group(p),
     body = group(g)
   const red = 0x912f1a
@@ -489,6 +491,7 @@ function bassoon(p) {
     rod(body, silver, [x, -1.29, 0.069], [x, 0.18, 0.069], 0.009)
     for (let i = 0; i < 8; i++) {
       const y = -1.27 + i * 0.178 + x * 0.4
+      if (articulated && y > -1.06 && y < -0.21) continue
       ball(body, silver, x, y, 0.07, 0.017, 0.023, 0.017)
       rod(body, silver, [x, y, 0.075], [x + 0.052, y + 0.045, 0.075], 0.009)
       ball(body, silver, x + 0.05, y + 0.045, 0.08, 0.031, 0.027, 0.014)

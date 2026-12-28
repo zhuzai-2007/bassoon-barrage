@@ -1,3 +1,4 @@
+import { keywork, palms } from './keywork.js'
 import { foyer, waterfront } from './foyer.js'
 import { rasterizer, needsCPU } from './raster.js'
 import { reedCase } from './cane.js'
@@ -44,9 +45,11 @@ export function renderer(canvas, backend = 'auto') {
     b = musician(scene, 1, 0, 0, false),
     t = musician(scene, 0, brass.x, brass.z, false),
     c = musician(scene, 2, 0, 6.2, false)
-  const instrument = bassoon(b.upper),
+  const instrument = bassoon(b.upper, true),
     horn = trombone(t.upper),
     V = T.Vector3
+  b.hands.forEach((hand) => (hand.visible = false))
+  const playKeys = keywork(instrument, software)
   for (const m of [b, t, c]) m.grin.visible = false
   t.p.rotation.y = -Math.PI / 2
   t.head.position.set(0, 1.288, 0)
@@ -80,18 +83,26 @@ export function renderer(canvas, backend = 'auto') {
     b.head.position.set(0.55 * d, by, 0.24 * d)
     b.head.rotation.set(0.6 * d, 1, -0.34 * d)
     b.body.rotation.z = -1.05 * d
-    instrument.rotation.set(-0.5 * (1 - d), 1.46 * d, -0.31 + 1.2 * d)
+    const { flow, inhale, keys } = w.breath
+    const away = (1 - Math.min(1, flow * 2)) * (1 - d) * (0.056 + 0.088 * inhale)
+    b.body.scale.z = 1 + inhale * 0.078 - 0.022 * flow
+    instrument.rotation.set(-0.5 * (1 - d), 1.46 * d, -0.31 + 1.2 * d + 0.037 * inhale)
     instrument.position
-      .set(0.382 + 0.728 * d, by - 0.218 + 0.1 * d, 0.238 + 0.532 * d)
+      .set(
+        0.382 + 0.728 * d + away,
+        by - 0.218 + 0.1 * d - away * 0.47,
+        0.238 + 0.532 * d + away * 0.48,
+      )
       .sub(new V(-0.648, 0.039, 0).applyQuaternion(instrument.quaternion))
     const support = (x, z) => floor(w.z - x * Math.sin(w.yaw) + z * Math.cos(w.yaw)) - w.y
     for (let j = 0; j < 2; j++) {
-      const grip = new V(j ? -0.08 : -0.122, j ? -0.79 : -0.321, j ? 0.112 : -0.055)
+      const grip = new V(...palms[j])
         .applyQuaternion(instrument.quaternion)
         .add(instrument.position)
       b.limbs[1 - j](grip.toArray(), w.stand, d, w.walk ? Math.sin(w.stride) : 0, support)
     }
     b.skin.color.copy(b.base).lerp(new T.Color(0xff6036), w.shock)
+    playKeys(keys, b.skin.color.getHex())
     // The two players and conductor react to current contact and sounding voices.
     const flinch = w.shock / 0.45
     for (const [i, actor] of [b, t, c].entries()) {
@@ -115,7 +126,11 @@ export function renderer(canvas, backend = 'auto') {
         actor.brows[side].position.y = 0.18 + (i === 2 ? -0.035 : 0.055) * flinch
       })
       actor.mouth.scale.y =
-        i === 0 ? 0.036 + flinch * 0.131 : i === 2 ? 0.036 + flinch * 0.08 : 0.036
+        i === 0
+          ? 0.036 + flinch * 0.131 + 0.041 * inhale - 0.008 * flow
+          : i === 2
+            ? 0.036 + flinch * 0.08
+            : 0.036
     }
     t.head.rotation.y = 1.08 - (w.time < w.careful ? 0.18 : 0)
     horn.slide.position.x = 1.134 * w.slide
@@ -141,9 +156,10 @@ export function renderer(canvas, backend = 'auto') {
     const [x, y] = pattern[k].map((n, j) => n + (pattern[(k + 1) % 4][j] - n) * f)
     // Convert the conductor's upstage-facing gesture into the rig's diagonal torso frame.
     const axis = new V(0, 1, 0)
+    const amplitude = 0.35 + 0.65 * w.gesture
     const hand = new V(
-      -0.44 + 0.29 * x,
-      0.88 + y * 0.32,
+      -0.44 + 0.29 * x * amplitude,
+      0.88 + y * 0.32 * amplitude,
       0.57 + 0.1 * Math.sin(Math.PI * p),
     ).applyAxisAngle(axis, -0.78)
     c.limbs[0](hand.toArray(), 0.88)
@@ -152,11 +168,11 @@ export function renderer(canvas, backend = 'auto') {
     c.head.rotation.set(0.08 + 0.04 * Math.cos(beat * Math.PI * 2), -0.78 + lift * glance, 0)
     const cue = new V(
       0.38 + glance * lift,
-      0.57 + lift * (w.signal === 3 ? 0.58 : 0.35),
+      0.57 + lift * amplitude * (w.signal === 3 ? 0.58 : 0.35),
       0.36 + 0.21 * lift,
     ).applyAxisAngle(axis, -0.78)
     c.limbs[1](cue.toArray(), 0.88)
-    const direction = new V(0.21 + x * 0.42, 0.68 + 0.24 * y, 0.65 - 0.2 * y)
+    const direction = new V(0.21 + x * 0.42 * amplitude, 0.68 + 0.24 * y, 0.65 - 0.2 * y)
       .normalize()
       .applyAxisAngle(axis, -0.78)
     baton.quaternion.setFromUnitVectors(axis, direction)
@@ -193,6 +209,11 @@ export function renderer(canvas, backend = 'auto') {
     } else if (shot === 4) {
       camera.position.set(3.6, 3.28, 5.21)
       camera.lookAt(0.46, 1.35, 10.26)
+    }
+    if (shot === 5) {
+      const local = (x, y, z) => new V(x, y, z).applyQuaternion(b.p.quaternion).add(b.p.position)
+      camera.position.copy(local(1.13, 1.86 + 0.53 * w.stand, 3.08))
+      camera.lookAt(local(0.53, 1.18 + 0.53 * w.stand, 0.34))
     }
     if (host) {
       b.p.visible = false

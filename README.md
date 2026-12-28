@@ -1,6 +1,6 @@
 # Bassoon Barrage v0.2.0 · 巴松生存指南
 
-网页版可从主菜单进入[港湾剧院 · 探索版](docs/REBUILD.md)。持巴松离席、与观众交流，或领奏原创八重奏《末班渡船》和 46 席合奏《潮线》。从观众席后排穿过中央门，在临港前厅的柜台按 F 接船长和检票员的委托。按 P 找后台哨片台和长号旁的合排凳，按 O 切换镜头。本地运行 `npm run theatre:lab` 后访问 http://localhost:4175/theatre.html 。原版单人和同屏可选不记成绩的自由排练，结束时展开排练笔记。
+网页版可从主菜单进入[港湾剧院 · 探索版](docs/REBUILD.md)。持巴松离席、与观众交流，或领奏原创八重奏《末班渡船》和 46 席合奏《潮线》。从观众席后排穿过中央门，在临港前厅的柜台按 F 接船长和检票员的委托。按 P 找后台哨片台和长号旁的合排凳，按 O 切换镜头。按 U 看巴松双手，按 Y 切换力度，排练前按 H 开启换气练习。本地运行 `npm run theatre:lab` 后访问 http://localhost:4175/theatre.html 。原版单人和同屏可选不记成绩的自由排练，结束时展开排练笔记。
 
 [在线演奏](https://zhuzai-2007.github.io/bassoon-barrage/) · [下载离线游戏和八页图文手册](https://github.com/zhuzai-2007/bassoon-barrage/releases/tag/v0.2.0)
 

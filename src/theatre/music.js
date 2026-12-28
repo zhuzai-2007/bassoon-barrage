@@ -109,6 +109,8 @@ export function rehearsal(score) {
     choice: 3,
     answer: 0,
     held: 0,
+    energy: 0,
+    reply: 1,
     locked: false,
     answered: false,
     entries: 0,
@@ -128,11 +130,20 @@ export function choose(r, choice) {
   r.choice = choice
   if (!choice) r.answer = 0
 }
-export function perform(r, dt, pitch, visible = true) {
+export function perform(r, dt, pitch, visible = true, intensity = 1) {
   const { score, beat } = r,
     bar = Math.floor(beat / 4)
   if (bar !== r.bar) {
-    Object.assign(r, { bar, answer: 0, held: 0, locked: false, answered: false, drums: false })
+    Object.assign(r, {
+      bar,
+      answer: 0,
+      held: 0,
+      energy: 0,
+      reply: 1,
+      locked: false,
+      answered: false,
+      drums: false,
+    })
   }
   const notes = r.barsOfMusic[Math.max(0, bar)] || []
   const target = notes.find((n) => !n.voice && n.at <= beat && beat < n.end)
@@ -155,8 +166,12 @@ export function perform(r, dt, pitch, visible = true) {
       if (beat - bar * 4 >= 1.5) {
         r.locked = true
         r.answer = r.held >= 0.18 ? r.choice : 0
+        if (r.answer) r.reply = Math.sqrt(r.energy / r.held)
         r.drums = score.band && r.answer === 3 && r.held >= 0.8
-      } else if (visible && outcome === 'right') r.held += dt
+      } else if (visible && outcome === 'right') {
+        r.held += dt
+        r.energy += intensity * intensity * dt
+      }
     }
   }
   r.voices = []

@@ -1,3 +1,6 @@
+import { Group, Vector3 } from 'three'
+import { bassoon } from '../../public/stage.js'
+import { palms, keywork } from './keywork.js'
 import { hosts } from './requests.js'
 import { trumpetValves } from './seating.js'
 import { startle } from './listeners.js'
@@ -26,7 +29,13 @@ function profile(i) {
 const looks = Array.from({ length: 142 + hosts.length }, (_, i) => profile(i))
 export function cast(scene, software) {
   const { begin, put, line, end, shadow } = batch(scene, software)
+  const desk = new Group(),
+    instrument = bassoon(desk, true),
+    playKeys = keywork(instrument, software)
+  scene.add(desk)
+  instrument.scale.setScalar(0.79)
   function draw(w, frustum, camera) {
+    desk.visible = false
     begin()
     shadow(w.x, w.y, w.z, 1.42, 1.24)
     function person(i, seat, spectator) {
@@ -274,7 +283,21 @@ export function cast(scene, software) {
             tilt,
             angle,
           )
-        if (name === 'flute' || name === 'piccolo') {
+        if (name === 'bassoon') {
+          desk.visible = true
+          desk.position.set(x, y, z)
+          desk.scale.setScalar(scale)
+          desk.rotation.y = angle
+          instrument.rotation.set(-0.36 - 0.25 * low, -0.79, -0.28 + 0.12 * low, 'YXZ')
+          const pointOnInstrument = (coords) =>
+            new Vector3(...coords).multiplyScalar(0.79).applyQuaternion(instrument.quaternion)
+          instrument.position
+            .set(0.26 * Math.sin(turn), base, 0.31 + 0.09 * low)
+            .sub(pointOnInstrument([-0.648, 0.039, 0]))
+          for (const [j, pt] of palms.entries())
+            hands[j] = pointOnInstrument(pt).add(instrument.position).toArray()
+          playKeys(w.secondKeys, c)
+        } else if (name === 'flute' || name === 'piccolo') {
           const l = name === 'flute' ? 0.83 : 0.54
           pipe(silver, [-0.14, 0, 0], [l, 0, 0.18], 0.029)
           for (let j = 0; j < 8; j++)
@@ -286,20 +309,11 @@ export function cast(scene, software) {
               0.027,
             )
           grip([l * 0.78, 0, 0.14], [l * 0.2, 0, 0.05])
-        } else if (
-          ['clarinet', 'bassClarinet', 'oboe', 'bassoon'].includes(name) ||
-          name.endsWith('Sax')
-        ) {
+        } else if (['clarinet', 'bassClarinet', 'oboe'].includes(name) || name.endsWith('Sax')) {
           const sax = name.endsWith('Sax'),
-            bass = name === 'bassoon',
-            length = name === 'bassClarinet' || bass ? 1.11 : 0.83
+            length = name === 'bassClarinet' ? 1.11 : 0.83
           pipe(ink, [0, 0, 0], [0.035, -0.135, 0.068], 0.02)
-          pipe(
-            sax ? gold : bass ? oak : ink,
-            [0.035, -0.135, 0.068],
-            [0.18, -length, 0.38],
-            bass ? 0.069 : 0.046,
-          )
+          pipe(sax ? gold : ink, [0.035, -0.135, 0.068], [0.18, -length, 0.38], 0.046)
           for (let j = 0; j < 9; j++) {
             const t = j / 9
             ball(
@@ -310,8 +324,7 @@ export function cast(scene, software) {
               0.017,
             )
           }
-          if (bass) pipe(oak, [0.185, -1.11, 0.38], [0.42, 0.51, 0.39], 0.065)
-          else if (sax || name === 'bassClarinet') {
+          if (sax || name === 'bassClarinet') {
             pipe(gold, [0.18, -length, 0.38], [0.18, -length, 0.59], 0.055)
             pipe(gold, [0.18, -length, 0.59], [0.18, 0.23 - length, 0.6], 0.054)
             bell(0.18, 0.27 - length, 0.61, 0.146, 0.36)
@@ -366,7 +379,7 @@ export function cast(scene, software) {
         join(coat, [d * 0.185, neck - 0.1, 0.01], elbow, 0.099)
         ball(coat, ...elbow, 0.1, 0.102, 0.099)
         join(coat, elbow, hands[j], 0.081)
-        ball(c, ...hands[j], 0.082, 0.091, 0.076)
+        if (name !== 'bassoon') ball(c, ...hands[j], 0.082, 0.091, 0.076)
       }
     }
     hosts.forEach((p, i) => person(142 + i, p, false))

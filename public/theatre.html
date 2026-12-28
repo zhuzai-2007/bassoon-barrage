@@ -329,6 +329,64 @@
       margin-top: 6px;
       color: #ebce99;
     }
+    #controls {
+      position: fixed;
+      bottom: 20px;
+      left: 16px;
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      background: #120f19d9;
+      padding: 7px;
+      border-radius: 7px;
+    }
+    #controls button {
+      padding: 4px 10px;
+      font-size: 13px;
+    }
+    #air[aria-pressed='true'] {
+      color: #9ceada;
+      border-color: #72c2aa;
+    }
+    #lungs {
+      font-size: 13px;
+      min-width: 116px;
+      padding: 0 7px;
+      color: #95eccb;
+    }
+    #lungs.low {
+      color: #ff976d;
+    }
+    #lungs div {
+      height: 4px;
+      background: #62505b;
+    }
+    #reserve {
+      display: block;
+      height: 100%;
+      background: currentColor;
+    }
+    body:has(dialog[open]) #controls,
+    body:has(#intro:not([hidden])) #controls {
+      display: none;
+    }
+    body:has(footer:not([hidden]), aside:not([hidden]), .harbour) #controls {
+      bottom: auto;
+      top: 16px;
+      right: 16px;
+      left: auto;
+    }
+    body:has(footer:not([hidden]), aside:not([hidden]), .harbour) #msg {
+      top: 86px;
+    }
+    @media (max-width: 1050px) {
+      body:has(footer:not([hidden]), aside:not([hidden]), .harbour) #controls {
+        top: 80px;
+      }
+      body:has(footer:not([hidden]), aside:not([hidden]), .harbour) #msg {
+        top: 138px;
+      }
+    }
   </style>
   <canvas id="stage" tabindex="0"></canvas>
   <header>
@@ -337,6 +395,15 @@
     ><button class="go" id="rehearsal">开始排练</button><button id="pause">暂停</button
     ><button id="shot">跟随 · O</button>
   </header>
+  <div id="controls">
+    <button id="detail">巴松特写 · U</button>
+    <button id="air" title="排练前切换。吹奏会消耗气息，松开音键吸气。">换气关 · H</button>
+    <button id="level" title="弱、中强、强。力度越强，耗气越快。">力度 mf · Y</button>
+    <div id="lungs" hidden>
+      <span id="breathe"></span>
+      <div><i id="reserve"></i></div>
+    </div>
+  </div>
   <section>
     <strong id="place">舞台</strong>
     <p>WASD 行走 · 拖动环视 · 滚轮缩放<br />E 回座 · 空格低头 · F 交谈</p>

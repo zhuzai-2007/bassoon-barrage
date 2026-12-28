@@ -1,3 +1,4 @@
+import { dynamics } from './technique.js'
 import { soundscape } from './soundscape.js'
 import { hosts, nearby, restoreTickets, talk } from './requests.js'
 import { auditions } from './seating.js'
@@ -27,6 +28,8 @@ let ctx,
   attack = 0,
   stepSeat = false,
   shot = 0,
+  breath = false,
+  dynamic = 1,
   frame = 0
 
 const options = /** @type {HTMLSelectElement} */ ($('programme'))
@@ -168,12 +171,22 @@ $('guide').onclick = () => {
 }
 const views = ['跟随', '全景', '指挥', '打击乐', '观众席']
 function switchView(n) {
-  document.body.classList.toggle('crowd', n === 4)
+  document.body.classList.toggle('crowd', n === 4 || n === 5)
   shot = n
-  $('shot').textContent = views[n] + ' · O'
+  $('shot').textContent = (n === 5 ? '巴松' : views[n]) + ' · O'
   canvas.focus()
 }
-$('shot').onclick = () => switchView((shot + 1) % views.length)
+$('detail').onclick = () => switchView(shot === 5 ? 0 : 5)
+$('air').onclick = () => {
+  if (run || paused) return
+  breath = !breath
+  canvas.focus()
+}
+$('level').onclick = () => {
+  if (!paused) dynamic = (dynamic + 1) % 3
+  canvas.focus()
+}
+$('shot').onclick = () => switchView(shot === 5 ? 0 : (shot + 1) % views.length)
 window.onkeydown = (e) => {
   if (!audio || e.target instanceof HTMLSelectElement || e.metaKey || e.altKey || e.ctrlKey) return
   if (request.open) return
@@ -189,6 +202,9 @@ window.onkeydown = (e) => {
   }
   if (paused || e.repeat) return
   if (code === 'Space') e.preventDefault()
+  if (code === 'KeyH') $('air').click()
+  if (code === 'KeyY') $('level').click()
+  if (code === 'KeyU') $('detail').click()
   if (code === 'KeyO') $('shot').click()
   if (shot && /^(Key[WASDE]|Arrow.*)$/.test(code)) switchView(0)
   if (code === 'KeyP' && !run) $('guide').click()
@@ -239,6 +255,7 @@ function finish() {
     ' 秒 · 休止多吹 ' +
     over.toFixed(1) +
     ' 秒' +
+    (breath ? ' · 断气 ' + (world.breath.breaks - run.breaks) + ' 次' : '') +
     (score.interactive ? ' · 回应 ' + entries + ' 次' : '') +
     (score.band ? ' · 打击乐进入 ' + run.drumEntries + ' 次' : '') +
     (bars[most] ? ' · 重练第 ' + (most + 1) + ' 小节' : '') +
@@ -267,6 +284,7 @@ $('rehearsal').onclick = () => {
   clear()
   run = rehearsal(repertoire[+options.value])
   run.startElbows = world.elbows
+  run.breaks = world.breath.breaks
   last = ctx.currentTime
   acc = 0
   options.disabled = section.disabled = true
@@ -283,6 +301,26 @@ $('rehearsal').onclick = () => {
   canvas.focus()
 }
 function panel() {
+  const air = world.breath
+  $('air').textContent = breath ? '换气开 · H' : '换气关 · H'
+  $('air').toggleAttribute('disabled', !!run)
+  $('air').setAttribute('aria-pressed', String(breath))
+  $('level').textContent = '力度 ' + dynamics[dynamic] + ' · Y'
+  $('detail').textContent = shot === 5 ? '返回 · U' : '巴松特写 · U'
+  $('lungs').hidden = !breath
+  $('reserve').style.width = air.air * 100 + '%'
+  $('lungs').classList.toggle('low', air.air < 0.2)
+  $('breathe').textContent = air.empty
+    ? '气尽 · 松开音键'
+    : air.inhale > 0.24
+      ? '吸气'
+      : air.air < 0.2
+        ? '松键换气'
+        : '余气 ' + Math.round(air.air * 100) + '%'
+  canvas.dataset.air = String(air.air)
+  canvas.dataset.fingers = air.keys.map((k) => Math.round(k * 2)).join('')
+  canvas.dataset.gain = String(world.voices[0]?.v ?? 0)
+
   if (!map.hidden && !run && !bench.open) drawMap(map, world)
   $('msg').classList.toggle('alert', world.warn)
   $('msg').textContent = world.warn
@@ -431,7 +469,12 @@ function panel() {
       : !locked
         ? (duration >= 0.18 ? '指挥已听见' : '巴松领奏') + ' · ' + groups[choice]
         : answer
-          ? groups[answer] + (run.answered ? '应答中' : '准备进入') + ' · 下轮 ' + groups[choice]
+          ? groups[answer] +
+            (run.answered ? '应答中' : '准备进入') +
+            ' ' +
+            (run.reply < 0.73 ? 'p' : run.reply > 1.19 ? 'f' : 'mf') +
+            ' · 下轮 ' +
+            groups[choice]
           : duration < 0.18
             ? '乐团等待下一句'
             : '独奏 · 下轮 ' + groups[choice]
@@ -456,6 +499,8 @@ function pulse() {
     z:
       +(keys.has('KeyS') || keys.has('ArrowDown')) -
       Number(keys.has('KeyW') || keys.has('ArrowUp')),
+    breath: breath && !trial,
+    dynamic: trial ? 1 : dynamic,
     setup: trial || equipped,
     pitch: key?.pitch,
     id: key?.id,

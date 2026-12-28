@@ -1,16 +1,20 @@
+import { sustain } from './sustain.js'
 import { byVoice } from './seating.js'
 import { blocked } from './world.js'
 import { bankFor, banks, root } from './music.js'
 export async function sampler(ctx, output = ctx.destination, embedded = null) {
   const buffers = new Map(),
-    active = new Map()
+    active = new Map(),
+    loops = new Map()
   await Promise.all(
     Object.keys(banks).flatMap((name) =>
       banks[name].slice(1).map(async (m) => {
         const { file } = root(bankFor.indexOf(name), m),
           res = await fetch(embedded ? embedded[file] : file)
         if (!res.ok) throw Error(file)
-        buffers.set(file, await ctx.decodeAudioData(await res.arrayBuffer()))
+        const buffer = await ctx.decodeAudioData(await res.arrayBuffer())
+        if (name === 'bassoon') loops.set(file, sustain(buffer, m))
+        buffers.set(file, buffer)
       }),
     ),
   )
@@ -43,6 +47,7 @@ export async function sampler(ctx, output = ctx.destination, embedded = null) {
         p = ctx.createStereoPanner(),
         f = ctx.createBiquadFilter()
       src.buffer = buffers.get(sample.file)
+      if (i === 0) Object.assign(src, loops.get(sample.file))
       src.detune.value = n.detune ?? 0
       src.playbackRate.value = 2 ** ((n.m - sample.m) / 12)
       g.gain.value = 0
@@ -104,7 +109,10 @@ export function mix(audio, world, run, yaw) {
     audio.play(
       i,
       world.voices[i],
-      i ? (run?.score.band ? 0.45 : run?.score.interactive ? 0.62 : 1) / (1 + 0.025 * d * d) : 1,
+      i
+        ? ((run?.reply ?? 1) * (run?.score.band ? 0.45 : run?.score.interactive ? 0.62 : 1)) /
+            (1 + 0.025 * d * d)
+        : 1,
       i ? (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / (d || 1) : 0,
       !!i && blocked(world, s),
     )

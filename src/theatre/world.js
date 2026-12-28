@@ -1,3 +1,4 @@
+import { phrase, technique, moveKeys } from './technique.js'
 import { hosts, observe, restoreTickets } from './requests.js'
 import { listener, feedback, curtain } from './listeners.js'
 import { voiceFor } from './reeds.js'
@@ -7,6 +8,7 @@ import { seats, byVoice } from './seating.js'
 export { seats }
 export const solo = seats.find((s) => s.voice === 0),
   brass = seats.find((s) => s.voice === 6)
+export const second = seats.find((s) => s.name === 'bassoon' && s.part)
 // Pull-up stool in the gap between the trumpet and trombone desks.
 export const stool = { x: brass.x - 0.68, z: brass.z + 0.71, drop: 0.17 }
 export const atStool = (w) =>
@@ -58,6 +60,8 @@ export function blocked(p, q) {
 export const dt = 1 / 120
 export function theatre() {
   return {
+    secondKeys: Array(10).fill(0),
+    breath: technique(),
     tickets: restoreTickets(null),
     time: 0,
     x: solo.x,
@@ -86,6 +90,7 @@ export function theatre() {
     careful: 0,
     beat: 0,
     signal: 0,
+    gesture: 1,
     applause: 0,
     voices: [],
     lifts: Array(seats.length).fill(0),
@@ -247,7 +252,12 @@ export function step(w, input, r = null) {
     }
     w.touch[i] = after[i] <= 0
   }
-  const voice = w.duck < 0.1 && !w.shock ? voiceFor(input.pitch, input.id, input.setup) : null
+  const voice = phrase(
+    w.breath,
+    w.duck < 0.1 && !w.shock ? voiceFor(input.pitch, input.id, input.setup) : null,
+    input,
+    dt,
+  )
   const pitch = voice?.m || 0
   if (r && !r.listening) {
     r.listening = true
@@ -263,11 +273,12 @@ export function step(w, input, r = null) {
         applauded: false,
       })
   }
-  if (r) perform(r, dt, pitch, !blocked(w, { x: 0, z: 6.2 }))
+  if (r) perform(r, dt, pitch, !blocked(w, { x: 0, z: 6.2 }), voice?.v)
   if (r && r.beat >= r.score.beats && r.right > 0) w.applause = w.time + 3.4
   if (r && r.beat < 0) w.applause = 0
   w.beat = r ? r.beat + 4 : w.beat + dt * 1.6
   w.signal = r?.answer || 0
+  w.gesture = approach(w.gesture, r?.answer ? r.reply : 1, 2.5)
   const oldVoices = w.voices
   w.voices = r ? [...r.voices] : []
   if (!r && input.test) w.voices[input.test.voice] = input.test
@@ -290,6 +301,7 @@ export function step(w, input, r = null) {
     w.lifts[i] = approach(w.lifts[i], w.time < w.wait[i] ? 1 : 0, 4)
     if (i !== 6 && w.lifts[i] < 0.99) w.voices[i] = null
   }
+  moveKeys(w.secondKeys, w.voices[second.voice]?.m, dt)
   if (r) observe(w, r)
   if (r?.target)
     audience.forEach((p, i) => {
