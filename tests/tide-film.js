@@ -1,0 +1,119 @@
+// An off-line render of actual game states. This is not a frame-rate benchmark.
+import { chromium } from 'playwright'
+import { build } from 'esbuild'
+import { mkdir, mkdtemp, writeFile, rm } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import assert from 'node:assert/strict'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+const browser = await chromium.launch({ executablePath: process.env.CHROME })
+const dir = await mkdtemp(join(tmpdir(), 'tide-film-'))
+try {
+  const p = await browser.newPage()
+  await p.goto(process.env.BASE_URL || 'http://localhost:4175/')
+  let frames = 0
+  await p.exposeFunction('writeFrame', async (data) => {
+    await writeFile(join(dir, frames + '.jpg'), Buffer.from(data.split(',')[1], 'base64'))
+    frames++
+    if (frames % 60 === 0) console.log(frames, 'frames')
+  })
+  const bundle = await build({
+    stdin: {
+      resolveDir: process.cwd(),
+      contents: `
+ import {sampler,mix} from './src/theatre/audio.js'
+ import {soundscape} from './src/theatre/soundscape.js'
+ import {rehearsal} from './src/theatre/music.js'
+ import {tide} from './src/theatre/band.js'
+ import {step,theatre} from './src/theatre/world.js'
+ import {renderer} from './src/theatre/view.js'
+ window.capture=async()=>{
+ const rate=46080,ticks=1740,ctx=new OfflineAudioContext(2,ticks*384,rate)
+ const canvas=document.createElement('canvas'),draw=renderer(canvas,'cpu')
+ const audio=await sampler(ctx),room=soundscape(ctx),r=rehearsal(tide),w=theatre()
+ const calls=tide.notes.filter(n=>!n.voice)
+ function advance(){
+ if(r.beat>=tide.beats){step(w,{});return}
+ const n=calls.find(n=>n.at<=r.beat&&r.beat<n.end)
+ const dynamic=r.beat<52?0:r.beat<60?1:2
+ step(w,{pitch:n?.m,id:n?.at,breath:true,dynamic},r)
+ }
+ while(r.beat<48)advance()
+ let pause=ctx.suspend(0)
+ const rendering=ctx.startRendering()
+ for(let tick=0;tick<ticks;tick++){
+ await pause
+ advance()
+ mix(audio,w,r,.49)
+ room.update(w,.49,r.beat<tide.beats)
+ if(tick%5===0){
+ const shot=r.beat<50.15?5:r.beat<53?2:r.beat<56?3:r.beat<60?0:r.beat<64?1:4
+ draw({w,shot,yaw:.49,elevation:.38,zoom:7.3,size:[848,480,1]})
+ await window.writeFrame(canvas.toDataURL('image/jpeg',.96))
+ }
+ if(tick+1<ticks)pause=ctx.suspend(ctx.currentTime+1/120)
+ await ctx.resume()
+ }
+ const result=await rendering,pcm=new Int16Array(result.length*2)
+ let peak=0
+ for(let j=0;j<2;j++){
+ const data=result.getChannelData(j)
+ for(let i=0;i<data.length;i++){peak=Math.max(peak,Math.abs(data[i]));pcm[i*2+j]=Math.round(data[i]*32767)}
+ }
+ const b64=await new Promise(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.readAsDataURL(new Blob([pcm]))})
+ return {b64,peak,count:r.entries,claps:w.people.filter(a=>a.applauded).length}
+ }`,
+    },
+    bundle: true,
+    write: false,
+  })
+  await p.addScriptTag({ content: bundle.outputFiles[0].text })
+  const { b64, peak, count, claps } = await p.evaluate(() => window.capture())
+  console.log({ frames, peak, count, claps })
+  assert.equal(frames, 348)
+  assert.equal(count, 16)
+  assert.equal(claps, 96)
+  assert.ok(peak > 0.01 && peak < 1)
+  await mkdir('test-results', { recursive: true })
+  execFileSync(
+    'ffmpeg',
+    [
+      '-v',
+      'error',
+      '-framerate',
+      '24',
+      '-i',
+      join(dir, '%d.jpg'),
+      '-f',
+      's16le',
+      '-ar',
+      '46080',
+      '-ac',
+      '2',
+      '-i',
+      'pipe:0',
+      '-af',
+      'volume=' + 0.8 / peak,
+      '-ar',
+      '48000',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '192k',
+      '-c:v',
+      'libx264',
+      '-crf',
+      '16',
+      '-pix_fmt',
+      'yuv420p',
+      '-movflags',
+      '+faststart',
+      '-y',
+      'test-results/Tide.mp4',
+    ],
+    { input: Buffer.from(b64.split(',')[1], 'base64') },
+  )
+} finally {
+  await browser.close()
+  await rm(dir, { recursive: true, force: true })
+}
