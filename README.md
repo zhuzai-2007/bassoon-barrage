@@ -1,5 +1,7 @@
 # Bassoon Barrage v0.2.0 · 巴松生存指南
 
+网页版可从主菜单进入[港湾剧院 · 探索版](docs/REBUILD.md)。持巴松离席、与观众交流，或领奏原创八重奏《末班渡船》。本地运行 `npm run theatre:lab` 后访问 http://localhost:4175/theatre.html 。原版单人和同屏可选不记成绩的自由排练，结束时展开排练笔记。
+
 [在线演奏](https://zhuzai-2007.github.io/bassoon-barrage/) · [下载离线游戏和八页图文手册](https://github.com/zhuzai-2007/bassoon-barrage/releases/tag/v0.2.0)
 
 一台双人室内乐闹剧。两位乐手一起把曲子吹完，音乐评价和同事关系分别结算。可选《小星星》《欢乐颂》《两只老虎》。

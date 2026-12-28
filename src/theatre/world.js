@@ -1,5 +1,6 @@
 import { perform, names } from './music.js'
 const clamp = (n, a, b) => Math.max(a, Math.min(n, b))
+/** @type {[string, number][][]} */
 const rows = [
   [
     ['piccolo', 1],

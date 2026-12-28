@@ -1,18 +1,8 @@
 import { dt, theatre, step, interact, seats, blocked } from './world.js'
-import {
-  ferry,
-  groups,
-  keyPitch,
-  keyName,
-  label,
-  choose,
-  repertoire,
-  rehearsal,
-  titles,
-} from './music.js'
+import { groups, keyPitch, keyName, label, choose, repertoire, rehearsal, titles } from './music.js'
 import { sampler } from './audio.js'
 const $ = (id) => document.getElementById(id),
-  canvas = $('stage'),
+  canvas = /** @type {HTMLCanvasElement} */ ($('stage')),
   world = theatre(),
   keys = new Set(),
   held = []
@@ -31,12 +21,13 @@ let ctx,
   attack = 0,
   frame = 0
 const soloists = titles.map((_, i) => seats.find((s) => s.voice === i))
-const options = $('programme')
-repertoire.forEach((s, i) => options.add(new Option(s.title + ' · ' + s.bpm + ' BPM', i)))
+const options = /** @type {HTMLSelectElement} */ ($('programme'))
+const section = /** @type {HTMLSelectElement} */ ($('section'))
+repertoire.forEach((s, i) => options.add(new Option(s.title + ' · ' + s.bpm + ' BPM', String(i))))
 titles.forEach((t, i) => {
-  if (i) $('section').add(new Option(t, i))
+  if (i) section.add(new Option(t, String(i)))
 })
-for (const el of [options, $('section')]) el.onchange = () => canvas.focus()
+for (const el of [options, section]) el.onchange = () => canvas.focus()
 function clear() {
   keys.clear()
   held.length = 0
@@ -111,7 +102,7 @@ function finish() {
     (score.octet ? ' · 回应 ' + entries + ' 次' : '') +
     (bars[most] ? ' · 重练第 ' + (most + 1) + ' 小节' : '')
   run = null
-  options.disabled = $('section').disabled = false
+  options.disabled = section.disabled = false
   $('desk').hidden = true
   $('review').hidden = false
   $('rehearsal').textContent = '开始排练'
@@ -131,7 +122,7 @@ $('rehearsal').onclick = () => {
   run = rehearsal(repertoire[+options.value])
   last = ctx.currentTime
   acc = 0
-  options.disabled = $('section').disabled = true
+  options.disabled = section.disabled = true
   $('desk').hidden = false
   $('review').hidden = true
   $('rehearsal').textContent = '结束排练'
@@ -191,7 +182,7 @@ function panel() {
       }
     if (start < Math.min(score.beats, first + 8)) add(0, start, Math.min(score.beats, first + 8))
   }
-  for (const item of strip.children)
+  for (const item of strip.querySelectorAll('div'))
     item.classList.toggle('on', beat >= +item.dataset.at && beat < +item.dataset.end)
   strip.style.setProperty('--cursor', Math.max(0, beat - first) * 12.5 + '%')
   $('beat').textContent =
@@ -221,7 +212,7 @@ function pulse() {
     return
   }
   const key = held.at(-1),
-    voice = +$('section').value
+    voice = +section.value
   const input = {
     x:
       +(keys.has('KeyD') || keys.has('ArrowRight')) -
@@ -280,7 +271,7 @@ function fail(msg) {
   paused = true
 }
 $('start').onclick = async () => {
-  $('start').disabled = true
+  $('start').setAttribute('disabled', '')
   $('error').textContent = '乐手正在入座…'
   try {
     ctx = new AudioContext({ latencyHint: 'interactive' })

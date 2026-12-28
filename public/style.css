@@ -832,3 +832,12 @@ nav .room {
   font-weight: bold;
   letter-spacing: 0.06em;
 }
+.feedback {
+  margin: 0.65em auto;
+  color: #f6dcc1;
+  font-size: 0.9em;
+}
+.feedback summary {
+  cursor: pointer;
+  color: #efc37d;
+}

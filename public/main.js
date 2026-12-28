@@ -1,3 +1,4 @@
+import { noteFor } from './review.js'
 import { spread, pageCount } from './guide.js'
 import {
   empty,
@@ -115,6 +116,7 @@ let local = false,
   queue = [],
   bowAt = 0,
   lastCue = '',
+  free = false,
   practice = false,
   hold = 0,
   repeat = 0,
@@ -203,6 +205,7 @@ function home() {
   online = false
   room = null
   paused = 0
+  free = false
   practice = false
   s = initial()
   messageOff()
@@ -490,6 +493,7 @@ function setup(net, training = false) {
   if (!net && !training) settings({ style, role, manual, adv, song: songs[index].id })
 
   online = net
+  free = false
   practice = training
   screen(
     'setup',
@@ -532,6 +536,7 @@ function setup(net, training = false) {
               ? '◇ 可选远把　▼ 滑管逼近　＝ 停管'
               : windKeys() + ' 换把　警戒前按住 ' + name(7) + ' 排水') +
             '</p>') +
+        (!net && !training ? btn('free', '自由排练 · 不记成绩') + ' ' : '') +
         btn('start', net ? '创建房间' : training ? '开始试音' : '上台演奏', 'hot') +
         (net
           ? '<div class="row"><input placeholder="六位房间码" maxlength="6" inputmode="numeric" id="code">' +
@@ -588,7 +593,20 @@ function setup(net, training = false) {
       index = (index + Number(n) + songs.length) % songs.length
       update()
     })
-  on('start', () => (net ? connect('') : ready(() => begin())))
+  on('free', () =>
+    ready(() => {
+      free = true
+      begin()
+    }),
+  )
+  on('start', () =>
+    net
+      ? connect('')
+      : ready(() => {
+          free = false
+          begin()
+        }),
+  )
   on('join', () => {
     const code = /** @type {HTMLInputElement} */ ($('code')).value.trim()
     if (/^\d{6}$/.test(code)) connect(code)
@@ -731,7 +749,12 @@ function showPlay() {
     '<div id="progress"></div><div id="band"><div class="hint" id="hint"></div><div id="count"></div><div id="warning"></div><div id="scoreline"></div></div>' +
       score('roll', local ? 1 : role) +
       (local ? score('second', 0) : ''),
-    music.title + '　·　' + (local ? '同屏双人' : role ? '巴松' : '长号') + '　♩' + music.bpm,
+    music.title +
+      (free ? '　·　自由排练' : '') +
+      '　·　' +
+      (local ? '同屏双人' : role ? '巴松' : '长号') +
+      '　♩' +
+      music.bpm,
     online ? '退出演出' : 'Ⅱ 暂停',
   )
 }
@@ -979,7 +1002,7 @@ function update() {
     }
   perform(s, music, local || !!role)
   if (s.done) {
-    if (!practice && !online) review = finish(keyFor(music), s, music, local, role)
+    if (!free && !practice && !online) review = finish(keyFor(music), s, music, local, role)
     silence()
     applause(ensemble(s))
     bowAt = t
@@ -1045,6 +1068,13 @@ function result() {
         ' ' +
         (!online && !practice ? btn('change', '换曲') + ' ' : '') +
         btn('end', '离场') +
+        '<details class="feedback"><summary>排练笔记' +
+        (free ? ' · 本次不记成绩' : '') +
+        '</summary>' +
+        (local ? [1, 0] : [role])
+          .map((r) => '<p>' + (r ? '巴松' : '长号') + '　' + noteFor(s, r) + '</p>')
+          .join('') +
+        '</details>' +
         highlights(),
       'result',
     ),
