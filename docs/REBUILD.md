@@ -1,6 +1,6 @@
 # 港湾剧院 · 探索版
 
-从网页主菜单进入「港湾剧院 · 探索版」，或直接打开服务下的 theatre.html。使用带 WebGL 2、OffscreenCanvas 与 Web Audio 的桌面浏览器。运行 npm run portable 会生成独立的 Harbour-Theatre.html，内嵌三维线程和采样。Bassoon-Barrage.html 仍提供原来的演出、自由排练与笔记。
+从网页主菜单进入「港湾剧院 · 探索版」，或直接打开服务下的 theatre.html。使用支持 OffscreenCanvas 与 Web Audio 的桌面浏览器。剧院优先使用硬件 WebGL 2，若检测到软件 WebGL 或缺少 WebGL 2，会启用 CPU 绘制。运行 npm run portable 会生成独立的 Harbour-Theatre.html，内嵌三维线程和采样。Bassoon-Barrage.html 仍提供原来的演出、自由排练与笔记。
 
 ## 走进乐团
 
@@ -18,11 +18,11 @@ WASD 或方向键沿舞台坐标移动。鼠标拖动环视，滚轮拉近。离
 
 src/theatre/world.js 在 120 Hz 固定步中处理碰撞、起身、舞台家具、观众记忆和演奏。theatre.js 使用音频时钟推进，长时间卡顿会暂停。worker.js 在独立线程绘制三维场景，未完成绘制时跳过过期快照。剧院采用程序几何，未依赖外部模型。模型比例、打击乐和其他声部的指法仍为简化表现。接触按每步头部到滑管和肘部的距离计算，没有完整物体动力学。观众反应为本次访问内的规则与文字对白，暂不跨场保存。空间声场使用简化的声像、距离与后墙遮挡。
 
-新增单音素材采用 [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE) 的 [CC0 许可](VSCO-LICENSE)，详见 [来源与 SHA-256](band-samples.json)。scripts/import-band.py 使用 curl 和 ffmpeg 从固定版本重建。音源为八种乐器的有限延音采样，未覆盖全部声部、演奏法及力度层。
+新增单音素材采用 [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE) 的 [CC0 许可](VSCO-LICENSE)，详见 [来源与 SHA-256](band-samples.json)。scripts/import-band.py 使用 curl 和 ffmpeg 从固定版本重建。音源包括九类管乐延音与四件打击乐的单音采样，未覆盖全部声部、演奏法及力度层。
 
 在 Node 24 下运行 npm run check、npm test、node tests/sim.js、npm run pages 和 npm run portable。启动 npm run theatre:lab 后运行 CHROME=/usr/bin/chromium node tests/theatre-browser.js 和 tests/rehearsal.js。浏览器截图保存到 test-results。tests/ferry-record.js 用脚本按分谱驱动同一采样器，输出立体声试听 test-results/ferry.mp3，按峰值调整电平。测试录音没有在游戏中播放。浏览器实测限于 Chromium 软件 WebGL，低帧率可能使画面落后于演奏。
 
-### 当前实测范围
+### 早期实测记录
 
 重建后的测试集包含 29 项。实机测试在 Chromium 的软件渲染环境下从 Node 主菜单和静态子路径进入，也在断网状态下注入单文件 HTML 验证了加载、领奏、七声部回应、暂停、收音及起身。按此环境的管理策略，直接打开 file:// 地址会得到 ERR_BLOCKED_BY_ADMINISTRATOR，未验证本地双击。离线测试命令为 THEATRE_OFFLINE=1 CHROME=/usr/bin/chromium node tests/theatre-browser.js，在允许本地文件的环境加 TEST_FILE=1 可复测直接打开方式。
 
@@ -61,3 +61,19 @@ seating.js 统一舞台座位、声部与分谱编号。25 席木管含玩家，
 按 O 或点顶栏镜头按钮循环跟随、全景、指挥、打击乐。镜头切换仅改变画面，听音位置仍在玩家身上。走动或拖动回到跟随。tests/band-poses.js 用实际模拟定格末段合奏，输出 test-results/tide-1.png 至 tide-3.png。tests/tide-record.js 用脚本模拟按谱领奏，调用游戏的 120 Hz 模拟和空间混音，在独立的 OfflineAudioContext 渲染，按峰值调整导出的 test-results/tide.mp3。游戏中没有音轨回放或自动代吹。
 
 本轮 36 项测试、类型检查、模拟与两种打包通过。Chromium 在 Node、静态子路径、断网注入的单文件三种环境通过 tests/band-browser.js，核对第一句进入、收音和切镜。末段定格时有 43 席同时发声。完整离线音频渲染覆盖 46 席、16 次回应，导出前峰值约 0.232。另复测哨片试听和静态版八重奏。软件 WebGL 复测八重奏从预备拍到首次应答只完成 4 帧，画面流畅度仍是主要问题。尚未在硬件加速环境实测。
+
+### 软件渲染性能
+
+剧院的三维线程在启动时检测 WebGL 2。识别到 SwiftShader、llvmpipe 等软件实现时，raster.js 读取同一个场景的相机、三角网格、实例、材质颜色与骨骼部件变换，执行近面裁剪、逐顶点光照、扫描线填充及深度测试。固定镜头复用建筑物的颜色和深度，转动或改变窗口尺寸后重新计算。活动角色仍随每份世界状态重新绘制。CPU 路径对小物件降低细分，渲染长边上限为 850 像素，光泽、雾和透明效果与 WebGL 有差异。原版同屏游戏仍需 WebGL 2。
+
+以下为云端 Chromium 的短时对照，单位为平均每帧毫秒数。视口 1280 × 800，每个机位预热两帧后统计五帧。运行 COUNT=5 CHROME=/usr/bin/chromium node tests/frame-time.js 复测自动选择的路径，添加 BACKEND=webgl 可强制走 WebGL。时间包含准备、提交以及软件 WebGL 的同步回读，不含窗口合成和演奏模拟。实际游戏还有音频、界面及线程通信开销，主机负载也影响结果。
+
+| 镜头 | 改动前 SwiftShader | 改动后 CPU |
+| --- | ---: | ---: |
+| 跟随 | 1167.9 | 57.0 |
+| 全景 | 1251.0 | 63.5 |
+| 指挥 | 445.8 | 61.2 |
+| 打击乐 | 591.7 | 13.1 |
+| 连续转动 | 1053.3 | 84.2 |
+
+本轮类型检查、39 项测试、模拟、Pages 和单文件构建通过。tests/raster.test.js 检查遮挡、移开角色后的背景、近面裁剪、尺寸变化和接触阴影。浏览器实测覆盖后台换片、合排凳、静态子路径《潮线》领奏、断网单文件八重奏与暂停。断网版从预备拍到第一次应答的 4.48 秒内完成 57 帧，约 12.7 帧每秒。统计按绘制线程完成数计算，不代表显示器实际呈现帧数。离线测试采用浏览器断网后注入 HTML，未验证本地双击。回归测试另强制执行了软件 WebGL 路径，未测真实硬件加速。

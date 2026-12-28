@@ -1,3 +1,4 @@
+import { rasterizer, needsCPU } from './raster.js'
 import { reedCase } from './cane.js'
 import * as T from 'three'
 import { musician, bassoon, trombone } from '../../public/stage.js'
@@ -5,11 +6,15 @@ import { brass, floor, elbowLocal } from './world.js'
 import { hall } from './hall.js'
 import { cast } from './players.js'
 
-export function renderer(canvas) {
-  const engine = new T.WebGLRenderer({ canvas, antialias: false, alpha: false })
-  const gl = engine.getContext(),
-    ext = gl.getExtension('WEBGL_debug_renderer_info')
-  const software = ext && /swiftshader|llvmpipe/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
+export function renderer(canvas, backend = 'auto') {
+  const cpu = backend === 'cpu' || (backend === 'auto' && needsCPU())
+  const engine = cpu
+    ? rasterizer(canvas)
+    : new T.WebGLRenderer({ canvas, antialias: false, alpha: false })
+  const gl = engine instanceof T.WebGLRenderer ? engine.getContext() : null
+  const ext = gl?.getExtension('WEBGL_debug_renderer_info')
+  const software =
+    cpu || !!(ext && /swiftshader|llvmpipe/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)))
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(45, 1, 0.07, 65)
   scene.background = new T.Color(0x1d101e)
@@ -24,7 +29,10 @@ export function renderer(canvas) {
     l.position.set(x, y, z)
     scene.add(l)
   }
-  const drawHall = hall(scene, software)
+  const architecture = new T.Group()
+  architecture.userData.architecture = true
+  scene.add(architecture)
+  const drawHall = hall(architecture, software)
   const caseModels = reedCase(scene)
   const draw = cast(scene, software),
     b = musician(scene, 1, 0, 0, false),
@@ -50,9 +58,10 @@ export function renderer(canvas) {
     projection = new T.Matrix4()
   let width, height
   return ({ w, yaw, elevation, zoom, size, bench, selected, shot = 0 }) => {
+    const start = performance.now()
     if (width !== size[0] || height !== size[1]) {
       ;[width, height] = size
-      engine.setPixelRatio(Math.min(size[2], software ? 850 / width : 1.5))
+      engine.setPixelRatio(Math.min(size[2], software ? Math.min(850 / width, 850 / height) : 1.5))
       engine.setSize(width, height, false)
       camera.aspect = width / height
       camera.updateProjectionMatrix()
@@ -186,7 +195,18 @@ export function renderer(canvas) {
     )
     drawHall(frustum)
     draw(w, frustum, camera.position)
+    const prepared = performance.now()
     engine.render(scene, camera)
-    if (software) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
+    const submitted = performance.now()
+    if (software && gl) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
+    return {
+      software,
+      cpu,
+      prepare: prepared - start,
+      submit: submitted - prepared,
+      wait: performance.now() - submitted,
+      calls: engine.info.render.calls,
+      triangles: engine.info.render.triangles,
+    }
   }
 }

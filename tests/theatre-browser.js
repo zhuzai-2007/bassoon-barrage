@@ -59,6 +59,8 @@ try {
     while (+d.beat < 0.55 && performance.now() - start < 7000) await wait(12)
     window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Digit2' }))
     while (d.voices.split(',').length !== 7 && performance.now() - start < 8800) await wait(15)
+    const elapsed = performance.now() - start,
+      drawn = +d.frames - initial
     const voices = d.voices
     q('pause').click()
     await wait(100)
@@ -69,7 +71,9 @@ try {
       voices,
       beat,
       paused: d.beat,
-      frames: +d.frames - initial,
+      frames: drawn,
+      elapsed,
+      fps: Math.round((drawn * 10000) / elapsed) / 10,
       error: q('error').textContent,
     }
   })

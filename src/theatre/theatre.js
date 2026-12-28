@@ -389,13 +389,15 @@ function pulse() {
   }
   mix(audio, world, run, yaw)
 }
-let benchFrame = ''
-function render() {
+let benchFrame = '',
+  sentAt = 0
+function submitFrame() {
   // The close-up is stationary. Only the DOM meter changes while auditioning.
   const next = bench.open ? [trial.index, innerWidth, innerHeight, devicePixelRatio].join('/') : ''
   if (!busy && !paused && (!next || benchFrame !== next)) {
     benchFrame = next
     busy = true
+    sentAt = performance.now()
     worker.postMessage({
       shot,
       bench: bench.open,
@@ -407,6 +409,9 @@ function render() {
       size: [innerWidth, innerHeight, devicePixelRatio],
     })
   }
+}
+function render() {
+  submitFrame()
   requestAnimationFrame(render)
 }
 function fail(msg) {
@@ -444,6 +449,9 @@ $('start').onclick = async () => {
       if (e.data.error) return fail(e.data.error)
       busy = false
       frame++
+      // If drawing took longer than one display interval, feed the idle worker
+      // immediately with current poses. Never queue intermediate snapshots.
+      if (performance.now() - sentAt >= 1000 / 60) submitFrame()
     }
     audio = sound
     last = ctx.currentTime
