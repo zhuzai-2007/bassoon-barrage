@@ -220,11 +220,7 @@ export function hall(scene, software) {
   for (const seat of seats) {
     const { x, z, name } = seat
     shadow(x, 0, z, 1.85, 1.8)
-    if (name === 'percussion') {
-      put('rod', oak, x, 0.62, z + 0.45, 0.39, 0.7, 0.39)
-      put('rod', paper, x, 0.99, z + 0.45, 0.41, 0.04, 0.41)
-      continue
-    }
+    if (name === 'percussion') continue
     box(oak, x, 0.49, z, 0.55, 0.11, 0.53)
     ball(velvet, x, 0.91, z - 0.24, 0.27, 0.34, 0.075)
     for (const d of [-1, 1])

@@ -1,11 +1,13 @@
-import { names, banks, root } from './music.js'
+import { byVoice } from './seating.js'
+import { blocked } from './world.js'
+import { bankFor, banks, root } from './music.js'
 export async function sampler(ctx, output = ctx.destination, embedded = null) {
   const buffers = new Map(),
     active = new Map()
   await Promise.all(
-    names.flatMap((name, i) =>
+    Object.keys(banks).flatMap((name) =>
       banks[name].slice(1).map(async (m) => {
-        const { file } = root(i, m),
+        const { file } = root(bankFor.indexOf(name), m),
           res = await fetch(embedded ? embedded[file] : file)
         if (!res.ok) throw Error(file)
         buffers.set(file, await ctx.decodeAudioData(await res.arrayBuffer()))
@@ -15,6 +17,10 @@ export async function sampler(ctx, output = ctx.destination, embedded = null) {
   function stop(i) {
     const a = active.get(i)
     if (!a) return
+    if (a.ended) {
+      active.delete(i)
+      return
+    }
     const t = ctx.currentTime
     a.g.gain.cancelScheduledValues(t)
     a.g.gain.setTargetAtTime(0, t, 0.009)
@@ -29,7 +35,7 @@ export async function sampler(ctx, output = ctx.destination, embedded = null) {
     const t = ctx.currentTime,
       id = n.id ?? n.at
     let a = active.get(i)
-    if (!a || id !== a.id || Math.abs(n.m - a.base) > 6) {
+    if (!a || id !== a.id || Math.abs(n.m - a.pitch) > 6) {
       stop(i)
       const sample = root(i, n.m),
         src = ctx.createBufferSource(),
@@ -37,6 +43,7 @@ export async function sampler(ctx, output = ctx.destination, embedded = null) {
         p = ctx.createStereoPanner(),
         f = ctx.createBiquadFilter()
       src.buffer = buffers.get(sample.file)
+      src.detune.value = n.detune ?? 0
       src.playbackRate.value = 2 ** ((n.m - sample.m) / 12)
       g.gain.value = 0
       p.pan.value = pan
@@ -44,23 +51,26 @@ export async function sampler(ctx, output = ctx.destination, embedded = null) {
       f.frequency.value = wall ? 1800 : (n.cutoff ?? 18000)
       src.connect(g).connect(f).connect(p).connect(output)
       src.onended = () => {
-        if (active.get(i)?.src === src) active.delete(i)
+        // Leave the note ID latched until release so a short sample never retriggers.
+        if (active.get(i)?.src === src) a.ended = true
         src.disconnect()
         g.disconnect()
         f.disconnect()
         p.disconnect()
       }
-      src.start()
+      const lead = { S: 0.027, Y: 0.056, A: 0.034 }
+      src.start(0, lead[banks[bankFor[i]][0]] || 0)
       a = { src, g, p, f, base: sample.m, id, pitch: n.m }
       active.set(i, a)
     }
+    if (a.ended) return
     if (a.pitch !== n.m) {
       a.src.playbackRate.setTargetAtTime(2 ** ((n.m - a.base) / 12), t, 0.012)
       a.pitch = n.m
     }
     const gain = (n.v ?? 1) * level * (wall ? 0.35 : 1)
     if (a.level !== gain) {
-      a.g.gain.setTargetAtTime(gain, t, (n.attack ?? 15) / 1000)
+      a.g.gain.setTargetAtTime(gain, t, (n.attack ?? (byVoice[i].section === 4 ? 2 : 15)) / 1000)
       a.level = gain
     }
     if (a.pan !== pan) {
@@ -78,5 +88,25 @@ export async function sampler(ctx, output = ctx.destination, embedded = null) {
     silence() {
       for (const i of active.keys()) stop(i)
     },
+  }
+}
+
+export function mix(audio, world, run, yaw) {
+  for (let i = 0; i < byVoice.length; i++) {
+    if (!world.voices[i]) {
+      audio.stop(i)
+      continue
+    }
+    const s = byVoice[i],
+      dx = s.x - world.x,
+      dz = s.z - world.z,
+      d = Math.hypot(dx, dz)
+    audio.play(
+      i,
+      world.voices[i],
+      i ? (run?.score.band ? 0.45 : run?.score.interactive ? 0.62 : 1) / (1 + 0.025 * d * d) : 1,
+      i ? (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / (d || 1) : 0,
+      !!i && blocked(world, s),
+    )
   }
 }

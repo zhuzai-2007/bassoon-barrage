@@ -295,7 +295,8 @@
   <header>
     <a href="./">‹ 离场</a
     ><select id="programme" aria-label="曲目"></select
-    ><button class="go" id="rehearsal">开始排练</button><button id="pause">暂停</button>
+    ><button class="go" id="rehearsal">开始排练</button><button id="pause">暂停</button
+    ><button id="shot">跟随 · O</button>
   </header>
   <section>
     <strong id="place">舞台</strong>
@@ -303,7 +304,7 @@
     <small>1–7 吹奏 · Shift 高八度 · Z 至 M 低八度</small>
     <p>
       <select id="section" aria-label="声部"></select
-      >　按住 I 试音
+      >　按住 I 试音 · * 代用音色
     </p>
     <small id="stats"></small>
     <small id="route"></small>
@@ -317,7 +318,7 @@
     aria-label="剧院平面图，标有巴松席、合排凳、后台工作台和当前位置"
   ></canvas>
   <footer hidden id="desk">
-    <div id="bar"><b id="beat"></b><b id="cue"></b></div>
+    <div id="bar"><b id="beat"></b><small hidden id="roster"></small><b id="cue"></b></div>
     <div id="strip"></div>
     <small id="help"></small>
   </footer>
@@ -350,7 +351,7 @@
       </p>
       <p>也可以起身绕过指挥台，去观众席听听他们怎么说。</p>
       <button class="go" id="start">进入剧院</button><a href="./">返回</a>
-      <p id="error">研发版 · 原创八重奏与三首二重奏</p>
+      <p id="error">选《潮线》领奏 46 席管乐团 · 另有八重奏与三首二重奏</p>
     </article>
   </div>
   <script type="module" src="./dist/theatre.js"></script>

@@ -37,7 +37,7 @@ export function renderer(canvas) {
   t.p.rotation.y = -Math.PI / 2
   t.head.position.set(0, 1.288, 0)
   horn.g.position.set(0.398, 1.069, 0.215)
-  c.p.rotation.y = Math.PI
+  c.p.rotation.y = Math.PI + 0.78
   c.p.position.y = 0.24
   c.upper.position.y = 1.19
   c.head.position.set(0, 1.128, 0)
@@ -49,7 +49,7 @@ export function renderer(canvas) {
   const frustum = new T.Frustum(),
     projection = new T.Matrix4()
   let width, height
-  return ({ w, yaw, elevation, zoom, size, bench, selected }) => {
+  return ({ w, yaw, elevation, zoom, size, bench, selected, shot = 0 }) => {
     if (width !== size[0] || height !== size[1]) {
       ;[width, height] = size
       engine.setPixelRatio(Math.min(size[2], software ? 850 / width : 1.5))
@@ -124,19 +124,28 @@ export function renderer(canvas) {
       p = beat - k,
       f = p * p * (3 - 2 * p)
     const [x, y] = pattern[k].map((n, j) => n + (pattern[(k + 1) % 4][j] - n) * f)
-    const hand = new V(-0.59 + x * 0.22, 0.94 + y * 0.31, 0.29)
-    c.limbs[1](hand.toArray(), 0.88)
+    // Convert the conductor's upstage-facing gesture into the rig's diagonal torso frame.
+    const axis = new V(0, 1, 0)
+    const hand = new V(
+      -0.44 + 0.29 * x,
+      0.88 + y * 0.32,
+      0.57 + 0.1 * Math.sin(Math.PI * p),
+    ).applyAxisAngle(axis, -0.78)
+    c.limbs[0](hand.toArray(), 0.88)
     const lift = w.signal ? Math.min(1, Math.max(0, (beat - 1.5) * 3), (4 - beat) * 3) : 0
-    c.limbs[0](
-      [
-        -0.42 + (w.signal === 1 ? 0.46 : w.signal === 2 ? -0.32 : 0) * lift,
-        0.85 + lift * (w.signal === 3 ? 0.57 : 0.34),
-        -0.32 - 0.31 * lift,
-      ],
-      0.88,
-    )
-    baton.rotation.z = -0.62 + x * 0.45
-    baton.position.copy(hand).add(new V(0, 0.38, 0).applyQuaternion(baton.quaternion))
+    const glance = w.signal === 1 ? 0.26 : w.signal === 2 ? -0.24 : 0
+    c.head.rotation.set(0.08 + 0.04 * Math.cos(beat * Math.PI * 2), -0.78 + lift * glance, 0)
+    const cue = new V(
+      0.38 + glance * lift,
+      0.57 + lift * (w.signal === 3 ? 0.58 : 0.35),
+      0.36 + 0.21 * lift,
+    ).applyAxisAngle(axis, -0.78)
+    c.limbs[1](cue.toArray(), 0.88)
+    const direction = new V(0.21 + x * 0.42, 0.68 + 0.24 * y, 0.65 - 0.2 * y)
+      .normalize()
+      .applyAxisAngle(axis, -0.78)
+    baton.quaternion.setFromUnitVectors(axis, direction)
+    baton.position.copy(hand).addScaledVector(direction, 0.36)
     const close = w.sharing && w.sit ? 1 - w.stand : 0
     zoom *= 1 - 0.47 * close
     yaw += 0.29 * close
@@ -155,7 +164,17 @@ export function renderer(canvas) {
       m.visible = w.z < -6
       m.position.y = 1.03 + (bench && i === selected ? 0.085 : 0)
     })
-    b.p.visible = !bench
+    b.p.visible = !bench && shot !== 2
+    if (shot === 1) {
+      camera.position.set(-3.55, 6.8, 16.7)
+      camera.lookAt(0, 1.74, -0.7)
+    } else if (shot === 2) {
+      camera.position.set(-0.38, 2.46, 2.83)
+      camera.lookAt(0, 2.08, 6.2)
+    } else if (shot === 3) {
+      camera.position.set(0.08, 4.45, -1.84)
+      camera.lookAt(0, 1.67, -5.4)
+    }
     if (bench) {
       const focus = -7 + (width > 900 ? 0.64 : 0)
       camera.position.set(focus - 0.27, 2.18, -9.52)

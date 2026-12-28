@@ -1,45 +1,9 @@
 import { listener, feedback } from './listeners.js'
 import { voiceFor } from './reeds.js'
-import { perform, names } from './music.js'
+import { perform } from './music.js'
 const clamp = (n, a, b) => Math.max(a, Math.min(n, b))
-/** @type {[string, number][][]} */
-const rows = [
-  [
-    ['piccolo', 1],
-    ['flute', 2],
-    ['oboe', 2],
-    ['bassoon', 2],
-    ['clarinet', 4],
-  ],
-  [
-    ['clarinet', 6],
-    ['bassClarinet', 2],
-    ['altoSax', 3],
-    ['tenorSax', 2],
-    ['baritoneSax', 1],
-  ],
-  [
-    ['horn', 4],
-    ['trumpet', 4],
-    ['trombone', 3],
-  ],
-  [
-    ['bassTrombone', 1],
-    ['euphonium', 2],
-    ['tuba', 3],
-  ],
-  [['percussion', 4]],
-]
-const seen = new Set()
-export const seats = rows.flatMap((row, j) =>
-  row
-    .flatMap(([name, n]) => Array(n).fill(name))
-    .map((name, i, a) => {
-      const voice = seen.has(name) ? -1 : names.indexOf(name)
-      seen.add(name)
-      return { x: (i - (a.length - 1) / 2) * 1.45, z: [3.2, 1.1, -1.1, -3.3, -5.5][j], name, voice }
-    }),
-)
+import { seats, byVoice } from './seating.js'
+export { seats }
 export const solo = seats.find((s) => s.voice === 0),
   brass = seats.find((s) => s.voice === 6)
 // Pull-up stool in the gap between the trumpet and trombone desks.
@@ -101,6 +65,9 @@ export function theatre() {
     stride: 0,
     walk: false,
     slide: 0,
+    slides: Array(seats.length).fill(0),
+    strikes: Array(seats.length).fill(-1),
+    strikeSide: Array(seats.length).fill(0),
     rest: 0,
     shock: 0,
     hits: 0,
@@ -109,9 +76,10 @@ export function theatre() {
     careful: 0,
     beat: 0,
     signal: 0,
+    applause: 0,
     voices: [],
-    lifts: Array(8).fill(0),
-    wait: Array(8).fill(0),
+    lifts: Array(seats.length).fill(0),
+    wait: Array(seats.length).fill(0),
     people: audience.map((_, i) => listener(i)),
     message: '',
     until: 0,
@@ -271,16 +239,28 @@ export function step(w, input, r = null) {
   const voice = w.duck < 0.1 && !w.shock ? voiceFor(input.pitch, input.id, input.setup) : null
   const pitch = voice?.m || 0
   if (r) perform(r, dt, pitch, !blocked(w, { x: 0, z: 6.2 }))
+  if (r && r.beat >= r.score.beats && r.right > 0) w.applause = w.time + 3.4
+  if (r && r.beat < 0) w.applause = 0
   w.beat = r ? r.beat + 4 : w.beat + dt * 1.6
   w.signal = r?.answer || 0
+  const oldVoices = w.voices
   w.voices = r ? [...r.voices] : []
   if (!r && input.test) w.voices[input.test.voice] = input.test
   w.voices[0] = voice
-  if (w.voices[6]?.slide != null) {
-    const n = w.voices[6]
-    w.voices[6] = { ...n, m: n.m + 6 * (n.slide - w.slide) }
-  }
-  for (let i = 1; i < 8; i++) {
+  for (let i = 1; i < seats.length; i++) {
+    const n = w.voices[i]
+    const target = n?.slide ?? r?.prepare[i]?.slide
+    if (i === 6) w.slides[i] = w.slide
+    else if (target != null) w.slides[i] = approach(w.slides[i], target, 1.7)
+    if (n?.slide != null) w.voices[i] = { ...n, m: n.m + 6 * (n.slide - w.slides[i]) }
+    if (byVoice[i].section === 4) {
+      if (n && n.at !== oldVoices[i]?.at) {
+        w.strikes[i] = w.time
+        w.strikeSide[i] = 1 - w.strikeSide[i]
+      }
+      w.lifts[i] = approach(w.lifts[i], r?.prepare[i] ? 1 : 0, 6)
+      continue
+    }
     if (w.voices[i] || r?.prepare[i]) w.wait[i] = w.time + 0.4
     w.lifts[i] = approach(w.lifts[i], w.time < w.wait[i] ? 1 : 0, 4)
     if (i !== 6 && w.lifts[i] < 0.99) w.voices[i] = null

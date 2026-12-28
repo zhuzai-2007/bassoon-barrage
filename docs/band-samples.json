@@ -109,6 +109,36 @@
       "file": "public/snd/U58.mp3",
       "sourceHash": "8821818170c62d1f084104311ff0832e082a66c3899c3af5da1e8fc7a1f6815f",
       "sha256": "445b16b94327b7f0f0b28cc537e08201ce090bc832894e45c0b66878b5daca8c"
+    },
+    {
+      "path": "Woodwinds/Piccolo/Sus/piccolo_C5_sustain1.wav",
+      "file": "public/snd/I84.mp3",
+      "sourceHash": "d3069f1cf627d1cf9715ea5564e26e0988d321a6e7c5d4ffe8ff5345ff78c09f",
+      "sha256": "c3c638508714029e9afd3b06d580c83f7a890ca929a6194479126c56547acff5"
+    },
+    {
+      "path": "VSCO 1 Percussion/drums/bass/bdrum_f_1.wav",
+      "file": "public/snd/D36.mp3",
+      "sourceHash": "e9a83b08229d395aacd76d8d2d7796d08c449a27be86aea0e9e6829f96611eec",
+      "sha256": "b33053e36d2a9afec1c2f6a4434a1ac7223c8d375657677093a87138bbc4df3d"
+    },
+    {
+      "path": "VSCO 1 Percussion/drums/snare/drum1/snare1_f_1.wav",
+      "file": "public/snd/S38.mp3",
+      "sourceHash": "a2b30cc19bd5688ee6d11629b53d24192c5dcc2033f41332cea9a789bc87b744",
+      "sha256": "ccec953ef40fe751da723f1cd09c3ea39986a5df2972ac40d266a0026600aa27"
+    },
+    {
+      "path": "VSCO 1 Percussion/varMetal/Cymbals/susp/susp_hit_woodmall_mf.wav",
+      "file": "public/snd/Y49.mp3",
+      "sourceHash": "6022939225becd0c9f99fc7202ff849b16cee490c6b1b7e81afc9313ed629859",
+      "sha256": "739362df576cddaf1864555f14e1c018f03d02e440dd4329c3ebe3755167586a"
+    },
+    {
+      "path": "VSCO 1 Percussion/varMetal/triangle/3/triangle3_hit_mf.wav",
+      "file": "public/snd/A81.mp3",
+      "sourceHash": "a1a8b1ded5e16c696975a5259b567b42a87c6c69543398f7e9a92a22a99025b5",
+      "sha256": "599aa5548721627a51fc85813a7865d6b288e8b22a79e8c9a20bc589dd9e3c5b"
     }
   ]
 }

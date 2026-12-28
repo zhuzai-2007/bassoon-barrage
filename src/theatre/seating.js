@@ -1,0 +1,88 @@
+/** @type {[string, number][][]} */
+const rows = [
+  [
+    ['piccolo', 1],
+    ['flute', 2],
+    ['oboe', 2],
+    ['bassoon', 2],
+    ['clarinet', 4],
+  ],
+  [
+    ['clarinet', 6],
+    ['bassClarinet', 2],
+    ['altoSax', 3],
+    ['tenorSax', 2],
+    ['baritoneSax', 1],
+  ],
+  [
+    ['horn', 4],
+    ['trumpet', 4],
+    ['trombone', 3],
+  ],
+  [
+    ['bassTrombone', 1],
+    ['euphonium', 2],
+    ['tuba', 3],
+  ],
+  [['percussion', 4]],
+]
+
+const principals = ['bassoon', 'flute', 'oboe', 'clarinet', 'horn', 'trumpet', 'trombone', 'tuba']
+const drums = ['bassDrum', 'snare', 'cymbal', 'triangle']
+const counts = new Map()
+let next = principals.length
+export const seats = rows.flatMap((row, j) =>
+  row
+    .flatMap(([name, n]) => Array(n).fill(name))
+    .map((name, i, a) => {
+      const part = counts.get(name) || 0
+      counts.set(name, part + 1)
+      const first = principals.indexOf(name)
+      const voice = !part && first >= 0 ? first : next++
+      const instrument = name === 'percussion' ? drums[part] : name
+      return {
+        x: (i - (a.length - 1) / 2) * 1.45,
+        z: [3.2, 1.1, -1.1, -3.3, -5.5][j],
+        name,
+        voice,
+        part,
+        instrument,
+        section: j < 2 ? 1 : j < 4 ? 2 : 4,
+      }
+    }),
+)
+export const byVoice = seats.slice().sort((a, b) => a.voice - b.voice)
+
+// Concert pitch. An asterisk identifies a neighbouring timbre in this sample set.
+const tests = {
+  bassoon: ['巴松', 48],
+  flute: ['长笛', 69],
+  oboe: ['双簧管', 70],
+  clarinet: ['单簧管', 70],
+  horn: ['圆号', 57],
+  trumpet: ['小号', 70],
+  trombone: ['长号', 53],
+  tuba: ['大号', 46],
+  piccolo: ['短笛', 84],
+  bassClarinet: ['低音单簧管 *', 46],
+  altoSax: ['中音萨克斯 *', 60],
+  tenorSax: ['次中音萨克斯 *', 55],
+  baritoneSax: ['上低音萨克斯 *', 41],
+  bassTrombone: ['低音长号 *', 41],
+  euphonium: ['上低音号 *', 50],
+  bassDrum: ['大鼓', 36],
+  snare: ['小鼓', 38],
+  cymbal: ['吊镲', 49],
+  triangle: ['三角铁', 81],
+}
+export const auditions = new Map()
+for (const s of byVoice) {
+  if (!s.voice || (s.part && s.name !== 'percussion')) continue
+  const [name, pitch] = tests[s.instrument]
+  auditions.set(s.voice, { name, pitch })
+}
+// Three-bit valve masks for Bb trumpet, indexed by written pitch from F#3.
+const valves = [
+  7, 5, 6, 3, 1, 2, 0, 7, 5, 6, 3, 1, 2, 0, 6, 3, 1, 2, 0, 3, 1, 2, 0, 1, 2, 0, 6, 3, 1, 2, 0,
+]
+export const trumpetValves = (m) => valves[m + 2 - 54] ?? 0

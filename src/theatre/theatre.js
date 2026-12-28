@@ -1,8 +1,9 @@
+import { auditions } from './seating.js'
 import { drawMap } from './map.js'
 import { atBench, restore, reeds } from './reeds.js'
-import { dt, theatre, step, interact, seats, blocked, atStool } from './world.js'
-import { groups, keyPitch, keyName, label, choose, repertoire, rehearsal, titles } from './music.js'
-import { sampler } from './audio.js'
+import { dt, theatre, step, interact, blocked, atStool } from './world.js'
+import { groups, keyPitch, keyName, label, choose, repertoire, rehearsal } from './music.js'
+import { sampler, mix } from './audio.js'
 const $ = (id) => document.getElementById(id),
   canvas = /** @type {HTMLCanvasElement} */ ($('stage')),
   world = theatre(),
@@ -22,14 +23,13 @@ let ctx,
   acc = 0,
   attack = 0,
   stepSeat = false,
+  shot = 0,
   frame = 0
-const soloists = titles.map((_, i) => seats.find((s) => s.voice === i))
+
 const options = /** @type {HTMLSelectElement} */ ($('programme'))
 const section = /** @type {HTMLSelectElement} */ ($('section'))
 repertoire.forEach((s, i) => options.add(new Option(s.title + ' · ' + s.bpm + ' BPM', String(i))))
-titles.forEach((t, i) => {
-  if (i) section.add(new Option(t, String(i)))
-})
+for (const [voice, { name }] of auditions) section.add(new Option(name, String(voice)))
 for (const el of [options, section]) el.onchange = () => canvas.focus()
 function clear() {
   stepSeat = false
@@ -114,6 +114,13 @@ $('guide').onclick = () => {
   $('guide').textContent = map.hidden ? '剧院平面图 · P' : '收起平面图 · P'
   canvas.focus()
 }
+const views = ['跟随', '全景', '指挥', '打击乐']
+function switchView(n) {
+  shot = n
+  $('shot').textContent = views[n] + ' · O'
+  canvas.focus()
+}
+$('shot').onclick = () => switchView((shot + 1) % views.length)
 window.onkeydown = (e) => {
   if (!audio || e.target instanceof HTMLSelectElement || e.metaKey || e.altKey || e.ctrlKey) return
   const code = e.code
@@ -128,6 +135,8 @@ window.onkeydown = (e) => {
   }
   if (paused || e.repeat) return
   if (code === 'Space') e.preventDefault()
+  if (code === 'KeyO') $('shot').click()
+  if (shot && /^(Key[WASDE]|Arrow.*)$/.test(code)) switchView(0)
   if (code === 'KeyP' && !run) $('guide').click()
   if (code === 'KeyE' && !keys.size) stepSeat = true
   keys.add(code)
@@ -138,7 +147,7 @@ window.onkeydown = (e) => {
   }
   if (code === 'KeyF') interact(world)
   const cue = { KeyQ: 1, KeyR: 2, KeyT: 3, KeyG: 0 }[code]
-  if (run?.score.octet && cue !== undefined) choose(run, cue)
+  if (run?.score.interactive && cue !== undefined) choose(run, cue)
   const pitch = keyPitch(code, e.shiftKey)
   if (pitch) held.push({ code, pitch, id: ++attack })
 }
@@ -148,6 +157,7 @@ window.onkeyup = (e) => {
   if (i >= 0) held.splice(i, 1)
 }
 canvas.onpointerdown = (e) => {
+  if (shot) switchView(0)
   drag = [e.clientX, e.clientY]
   canvas.setPointerCapture(e.pointerId)
 }
@@ -174,7 +184,8 @@ function finish() {
     ' 秒 · 休止多吹 ' +
     over.toFixed(1) +
     ' 秒' +
-    (score.octet ? ' · 回应 ' + entries + ' 次' : '') +
+    (score.interactive ? ' · 回应 ' + entries + ' 次' : '') +
+    (score.band ? ' · 打击乐进入 ' + run.drumEntries + ' 次' : '') +
     (bars[most] ? ' · 重练第 ' + (most + 1) + ' 小节' : '') +
     (world.elbows > run.startElbows
       ? ' · 右肘抢拍 ' + (world.elbows - run.startElbows) + ' 次'
@@ -205,9 +216,11 @@ $('rehearsal').onclick = () => {
   $('desk').hidden = false
   $('review').hidden = true
   $('rehearsal').textContent = '结束排练'
-  $('help').textContent =
-    (run.score.octet ? 'Q 木管　R 铜管　T 全体　G 收音　·　第二拍过半前选择' : '长号与巴松二重奏') +
-    '　·　⇧ 升八度　·　休止松键'
+  $('help').textContent = run.score.band
+    ? 'Q 木管　R 铜管　T 全团　G 收音　·　选全团，前一拍半累计吹准 0.8 秒带入打击乐'
+    : (run.score.interactive
+        ? 'Q 木管　R 铜管　T 全体　G 收音　·　第二拍过半前选择'
+        : '长号与巴松二重奏') + '　·　⇧ 升八度　·　休止松键'
   $('strip').replaceChildren()
   $('strip').dataset.page = ''
   canvas.focus()
@@ -311,7 +324,21 @@ function panel() {
     beat < 0
       ? '准备拍 ' + Math.ceil(-beat)
       : '第 ' + (first / 4 + 1) + ' 小节　' + (1 + Math.floor(beat % 4)) + ' / 4'
-  $('cue').textContent = !score.octet
+  $('roster').hidden = !score.band
+  if (score.band) {
+    const count = world.voices.filter(Boolean).length
+    const cue =
+      choice === 3
+        ? locked
+          ? run.drums && answer
+            ? '打击乐就绪'
+            : ''
+          : '打击乐 ' + Math.min(100, Math.floor(duration * 125)) + '%'
+        : ''
+    $('roster').textContent =
+      ['雾中', '离岸', '逆流', '潮顶'][Math.floor(first / 16)] + '　' + count + ' 席发声　' + cue
+  }
+  $('cue').textContent = !score.interactive
     ? '巴松分谱'
     : blocked(world, { x: 0, z: 6.2 })
       ? '后墙挡住了指挥视线'
@@ -349,9 +376,7 @@ function pulse() {
     duck: keys.has('Space'),
     sit: stepSeat || keys.has('KeyE'),
     test:
-      !run && keys.has('KeyI')
-        ? { voice, m: [0, 69, 70, 70, 57, 70, 53, 46][voice], id: 'test' }
-        : null,
+      !run && keys.has('KeyI') ? { voice, m: auditions.get(voice).pitch, id: 'test', at: 0 } : null,
   }
   while (acc >= dt) {
     step(world, input, run)
@@ -362,19 +387,7 @@ function pulse() {
       return
     }
   }
-  for (let i = 0; i < 8; i++) {
-    const s = soloists[i],
-      dx = s.x - world.x,
-      dz = s.z - world.z,
-      d = Math.hypot(dx, dz)
-    audio.play(
-      i,
-      world.voices[i],
-      i ? (run?.score.octet ? 0.62 : 1) / (1 + 0.025 * d * d) : 1,
-      i ? (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / (d || 1) : 0,
-      !!i && blocked(world, s),
-    )
-  }
+  mix(audio, world, run, yaw)
 }
 let benchFrame = ''
 function render() {
@@ -384,6 +397,7 @@ function render() {
     benchFrame = next
     busy = true
     worker.postMessage({
+      shot,
       bench: bench.open,
       selected: trial?.index,
       w: world,

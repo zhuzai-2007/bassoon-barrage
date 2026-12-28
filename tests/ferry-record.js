@@ -8,7 +8,7 @@ try {
   const p = await browser.newPage()
   await p.route('http://localhost/**', async (r) => {
     const path = new URL(r.request().url()).pathname
-    if (/^\/snd\/[BTFCOHPU]\d+\.mp3$/.test(path))
+    if (/^\/snd\/[BTFOCHPUIDSYA]\d+\.mp3$/.test(path))
       await r.fulfill({ body: await readFile('public' + path) })
     else await r.fulfill({ contentType: 'text/html', body: '<title>Test</title>' })
   })

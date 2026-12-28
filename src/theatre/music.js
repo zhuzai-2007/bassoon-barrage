@@ -1,3 +1,5 @@
+import { byVoice } from './seating.js'
+import { tide } from './band.js'
 import { songs, positions, label } from '../../public/score.js'
 export const banks = {
   bassoon: ['B', 37, 41, 45, 48, 55, 60, 63, 68, 69],
@@ -8,8 +10,21 @@ export const banks = {
   trumpet: ['P', 57, 70, 81],
   trombone: ['T', 41, 46, 50, 53, 60, 63, 65],
   tuba: ['U', 34, 46, 58],
+  piccolo: ['I', 84],
+  bassDrum: ['D', 36],
+  snare: ['S', 38],
+  cymbal: ['Y', 49],
+  triangle: ['A', 81],
 }
-export const names = Object.keys(banks)
+const doubles = {
+  bassClarinet: 'clarinet',
+  altoSax: 'clarinet',
+  tenorSax: 'horn',
+  baritoneSax: 'bassoon',
+  bassTrombone: 'trombone',
+  euphonium: 'trombone',
+}
+export const bankFor = byVoice.map((s) => doubles[s.instrument] || s.instrument)
 export const titles = ['巴松', '长笛', '双簧管', '单簧管', '圆号', '小号', '长号', '大号']
 export const groups = ['独奏', '木管', '铜管', '全体']
 export const scale = [0, 2, 4, 5, 7, 9, 11]
@@ -41,6 +56,8 @@ export const ferry = {
   bpm: 84,
   beats: 32,
   octet: true,
+  interactive: true,
+  band: false,
   notes: rows.flatMap((row, bar) =>
     row.flatMap((part, voice) =>
       part.map((m, i) => {
@@ -61,22 +78,32 @@ export const repertoire = [
   ...songs.map((song) => ({
     ...song,
     octet: false,
+    interactive: false,
+    band: false,
     notes: song.parts.flatMap((part, i) =>
       part.filter((n) => n.m).map((n) => ({ ...n, voice: i ? 0 : 6 })),
     ),
   })),
+  tide,
 ]
 for (const score of repertoire) {
-  let last = 1
+  const previous = new Map()
   for (const note of score.notes)
-    if (note.voice === 6) {
-      last = positions(note.m).reduce((a, b) => (Math.abs(b - last) < Math.abs(a - last) ? b : a))
+    if (byVoice[note.voice].name.toLowerCase().includes('trombone')) {
+      const old = previous.get(note.voice) ?? 1
+      const last = positions(note.m).reduce((a, b) =>
+        Math.abs(b - old) < Math.abs(a - old) ? b : a,
+      )
+      previous.set(note.voice, last)
       note.slide = (last - 1) / 6
     }
 }
 export function rehearsal(score) {
   return {
     score,
+    barsOfMusic: Array.from({ length: Math.ceil(score.beats / 4) }, (_, i) =>
+      score.notes.filter((n) => n.at < 4 * i + 4.6 && n.end > 4 * i),
+    ),
     beat: -4,
     bar: -1,
     choice: 3,
@@ -85,6 +112,8 @@ export function rehearsal(score) {
     locked: false,
     answered: false,
     entries: 0,
+    drumEntries: 0,
+    drums: false,
     right: 0,
     miss: 0,
     wrong: 0,
@@ -103,9 +132,10 @@ export function perform(r, dt, pitch, visible = true) {
   const { score, beat } = r,
     bar = Math.floor(beat / 4)
   if (bar !== r.bar) {
-    Object.assign(r, { bar, answer: 0, held: 0, locked: false, answered: false })
+    Object.assign(r, { bar, answer: 0, held: 0, locked: false, answered: false, drums: false })
   }
-  const target = score.notes.find((n) => !n.voice && n.at <= beat && beat < n.end)
+  const notes = r.barsOfMusic[Math.max(0, bar)] || []
+  const target = notes.find((n) => !n.voice && n.at <= beat && beat < n.end)
   r.target = target
   if (beat >= 0) {
     const outcome = target
@@ -121,30 +151,36 @@ export function perform(r, dt, pitch, visible = true) {
       r[outcome] += dt
       if (outcome !== 'right') r.bars[bar] = (r.bars[bar] || 0) + dt
     }
-    if (score.octet && !r.locked) {
+    if (score.interactive && !r.locked) {
       if (beat - bar * 4 >= 1.5) {
         r.locked = true
         r.answer = r.held >= 0.18 ? r.choice : 0
+        r.drums = score.band && r.answer === 3 && r.held >= 0.8
       } else if (visible && outcome === 'right') r.held += dt
     }
   }
   r.voices = []
   r.prepare = []
-  for (const n of score.notes) {
+  for (const n of notes) {
     if (!n.voice || n.end <= beat || n.at - beat > (0.35 * score.bpm) / 60) continue
-    if (score.octet && !(r.answer & (n.voice <= 3 ? 1 : 2))) continue
+    if (score.interactive) {
+      const section = byVoice[n.voice].section
+      if (section === 4 ? !r.drums || !r.answer : !(r.answer & section)) continue
+    }
     if (n.at <= beat) r.voices[n.voice] = n
     else r.prepare[n.voice] = n
   }
-  if (score.octet && !r.answered && r.voices.some(Boolean)) {
+  if (score.interactive && !r.answered && r.voices.some(Boolean)) {
     r.answered = true
     r.entries++
+    if (r.drums) r.drumEntries++
   }
   r.beat += (dt * score.bpm) / 60
 }
 export function root(voice, pitch) {
-  const [prefix, ...roots] = banks[names[voice]]
+  const [prefix, ...roots] = banks[bankFor[voice]]
   const m = roots.reduce((a, b) => (Math.abs(a - pitch) <= Math.abs(b - pitch) ? a : b))
-  if (Math.abs(m - pitch) > 6) throw Error('超出采样音域')
+  if (Math.abs(m - pitch) > (byVoice[voice].name === 'bassClarinet' ? 18 : 6))
+    throw Error('超出采样音域')
   return { file: './snd/' + prefix + m + '.mp3', m }
 }

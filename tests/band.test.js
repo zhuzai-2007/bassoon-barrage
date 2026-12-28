@@ -1,0 +1,65 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { byVoice, auditions, trumpetValves } from '../src/theatre/seating.js'
+import { rehearsal, choose, root } from '../src/theatre/music.js'
+import { tide } from '../src/theatre/band.js'
+import { step, theatre } from '../src/theatre/world.js'
+test('band score: playable, monophonic parts at all 46 seats with real sampled pitches', () => {
+  const r = rehearsal(tide),
+    w = theatre(),
+    heard = new Set(),
+    strikes = new Set()
+  assert.equal(auditions.size, 18)
+  for (const [i, t] of auditions) root(i, t.pitch)
+  assert.equal(trumpetValves(58), 0)
+  assert.equal(trumpetValves(60), 5)
+  for (const [i, s] of byVoice.entries()) {
+    assert.equal(s.voice, i)
+    let end = 0
+    for (const n of tide.notes.filter((n) => n.voice === i)) {
+      assert.ok(n.at >= end && n.at < n.end && n.end <= tide.beats)
+      end = n.end
+    }
+  }
+  let peak = 0
+  while (r.beat < tide.beats) {
+    const n = tide.notes.find((n) => !n.voice && n.at <= r.beat && r.beat < n.end)
+    step(w, { pitch: n?.m, id: n?.at }, r)
+    peak = Math.max(peak, w.voices.filter(Boolean).length)
+    w.voices.forEach((v, i) => {
+      if (!v) return
+      root(i, v.m)
+      heard.add(i)
+      if (byVoice[i].section === 4) {
+        assert.ok(w.strikes[i] >= 0)
+        strikes.add(i)
+      } else if (i && i !== 6) assert.ok(w.lifts[i] >= 0.99)
+    })
+  }
+  assert.equal(r.entries, 16)
+  assert.equal(r.drumEntries, 16)
+  assert.equal(heard.size, 46)
+  assert.equal(strikes.size, 4)
+  assert.ok(peak >= 43)
+})
+test('band cues separate winds, brass and sustained-call percussion, release cuts all sections', () => {
+  for (const [choice, duration, expected] of [
+    [3, 0, []],
+    [1, 2, [1]],
+    [2, 2, [2]],
+    [3, 0.55, [1, 2]],
+    [3, 2, [1, 2, 4]],
+  ]) {
+    const r = rehearsal(tide),
+      w = theatre()
+    choose(r, choice)
+    while (r.beat < 2.3) step(w, { pitch: r.beat < duration ? (r.beat < 1 ? 50 : 57) : 0 }, r)
+    assert.deepEqual(
+      [...new Set(w.voices.flatMap((n, i) => (n ? [byVoice[i].section] : [])))].sort(),
+      expected,
+    )
+    choose(r, 0)
+    step(w, {}, r)
+    assert.equal(w.voices.filter(Boolean).length, 0)
+  }
+})

@@ -37,3 +37,9 @@ public/audio.js 在本地解码采样，根据实际音高调整播放倍率和�
 已可攻击的滑管接近前排时限制最大速度，短距离起伸更慢。空心菱形来自 positions 和实际接触半径，红光取决于已开始的行程、刹车距离和头部接触边界。有撞击可能的远把位先蓄势 52 帧，使用同一运动函数在当前目标下推算余下时间，进入 480 ms 窗口才发出闪避提示。按住水键锁定把位，倾斜约 70 ms 后每秒排出 265%，松开后复位约 90 ms。70% 起只影响合奏音色。100% 时停止发声，按断音计，水位降至 64% 才解除。三次击中相隔总计小于 4.2 秒触发 2.15 秒眩晕表演，无额外硬直。谢幕独立判断关系。得手零到一次握手，两次起拒绝。六次起，或至少三次且发生眩晕或峰值红温达到 95%，改为混战。完整攻击按首次有效越界计，低头按开奏后从直立下探计。旧 dodgeActions 仍只供独立成功动作奖使用。
 
 参考 [Edmund Wayne 的巴松持琴照片](https://commons.wikimedia.org/wiki/File:EdmundWayneBassoon.JPG)、[Yamaha 演奏资料](https://www.yamaha.com/en/musical_instrument_guide/bassoon/play/) 和 [Klaus Thunemann 的演奏照片](https://en.wikipedia.org/wiki/Klaus_Thunemann) 核对手位与弯管。模型继续采用原创程序几何。音效通过 Web Audio 频率包络与带通噪声合成，音乐与效果分路进压缩器。普通效果并发上限十个声源，观众抱怨至少间隔 4.5 秒。
+
+### 港湾剧院管乐团
+
+剧院另用 [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) 的短笛、长笛、双簧管、单簧管、圆号、小号、大号和四个打击乐单音，均按 CC0 使用。短笛 C5 素材实测主峰约 1043 Hz，以实际音高 C6 建库。打击乐取自同库 VSCO 1 Percussion 下的 bass、snare、susp、triangle。D36、S38、Y49、A81 为触发编号，不代表打击乐音高。原始路径、固定修订号和处理前后的 SHA-256 见 [band-samples.json](band-samples.json)，导入脚本为 scripts/import-band.py。录音转换为单声道 32 kHz MP3，每个最长四秒。小鼓、吊镲和三角铁按实测起音跳过开头约 27、56、34 毫秒的底噪。
+
+目前低音单簧管和中音萨克斯使用单簧管移调，次中音萨克斯使用圆号，上低音萨克斯使用巴松，低音长号和上低音号使用次中音长号。试音菜单用星号标记以上六种代用。各席位的分谱、起音、增益、声像、音高微调及动作独立，未对每把乐器单独录音。

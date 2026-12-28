@@ -1,3 +1,4 @@
+import { trumpetValves } from './seating.js'
 import { startle } from './listeners.js'
 import { audience, seats } from './world.js'
 import { batch, ink, velvet, gold, paper, oak } from './hall.js'
@@ -129,19 +130,69 @@ export function cast(scene, software) {
           else
             for (let j = 0; j < 2; j++)
               hands[j] = [(j ? -1 : 1) * 0.28, hip + 0.14 + 0.88 * surprise, 0.29]
-        } else if (
-          state.heard > 0.3 &&
-          state.quality / state.heard > 0.7 &&
-          state.reaction > w.time
-        ) {
+        } else if (state.heard > 0.3 && state.quality / state.heard > 0.7 && w.applause > w.time) {
           const spread = 0.056 + 0.12 * Math.abs(Math.sin(w.time * 10 + i))
           hands[0] = [spread, neck - 0.21, 0.36]
           hands[1] = [-spread, neck - 0.21, 0.36]
         }
       } else if (percussion) {
-        for (let j = 0; j < 2; j++) {
-          hands[j] = [(j ? 1 : -1) * 0.2, 1.3, 0.25]
-          join(gold, hands[j], [(j ? 1 : -1) * 0.08, 1.12, 0.59], 0.018)
+        const part = seat.part,
+          age = w.time - w.strikes[voice],
+          side = part === 1 ? w.strikeSide[voice] : 0
+        const silver = 0xcbd7da
+        const disk = (col, y, r, h) =>
+          put('rod', col, ...at(0, y, 0.56), scale * r, scale * h, scale * r)
+        const top = [1.03, 1.16, 1.32, 1.39][part]
+        if (part !== 3) {
+          disk(silver, 0.56, 0.025, 1.1)
+          for (let k = 0; k < 3; k++)
+            join(
+              silver,
+              [0, 0.34, 0.56],
+              [0.34 * Math.sin(k * 2.094), 0.02, 0.56 + 0.34 * Math.cos(k * 2.094)],
+              0.018,
+            )
+        }
+        if (part < 2) {
+          const radius = part ? 0.275 : 0.46,
+            height = part ? 0.19 : 0.54
+          disk(part ? silver : oak, top - height / 2, radius, height)
+          for (const y of [top, top - height]) disk(gold, y, radius + 0.014, 0.033)
+          disk(paper, top + 0.012, radius, 0.016)
+          for (let k = 0; k < 8; k++) {
+            const x = radius * Math.sin((k * Math.PI) / 4),
+              z = 0.56 + radius * Math.cos((k * Math.PI) / 4)
+            join(silver, [x, top, z], [x, top - height, z], 0.015)
+          }
+        } else if (part === 2) {
+          put(
+            'rod',
+            gold,
+            ...at(0, top, 0.56),
+            0.41,
+            0.018,
+            0.41,
+            0.09 * Math.sin(age * 42) * Math.exp(-age * 6),
+            angle,
+          )
+          ball(gold, 0, top + 0.012, 0.56, 0.1, 0.045, 0.1)
+          disk(ink, top + 0.068, 0.028, 0.056)
+        } else {
+          hands[1] = [-0.12, 1.72, 0.5]
+          join(ink, hands[1], [0, 1.62, 0.56], 0.008)
+          for (const d of [-1, 1]) join(silver, [0, 1.62, 0.56], [d * 0.18, 1.31, 0.56], 0.013)
+          join(silver, [-0.18, 1.31, 0.56], [0.14, 1.31, 0.56], 0.013)
+        }
+        for (let j = 0; j < (part === 1 ? 2 : 1); j++) {
+          const d = j ? -1 : 1
+          const rise = j === side ? 1 - Math.exp(-age * 12) : 1
+          const prep = part === 1 && j === side ? 0 : w.lifts[voice]
+          const up = rise * (0.21 + prep * 0.21)
+          const tip = [d * (part === 3 ? 0.13 : part === 2 ? 0.26 : 0.08), top + 0.04 + up, 0.56]
+          hands[j] = [d * 0.23, top + 0.18 + up * 0.45, 0.24]
+          join(part === 3 ? silver : oak, hands[j], tip, 0.017)
+          if (part !== 3)
+            ball(paper, ...tip, part ? 0.026 : 0.065, part ? 0.026 : 0.065, part ? 0.026 : 0.065)
         }
       } else {
         const lift = w.lifts[voice] || 0,
@@ -208,13 +259,28 @@ export function cast(scene, software) {
             bell(0.18, 0.27 - length, 0.61, 0.146, 0.36)
           } else bell(0.18, -length, 0.38, 0.095, Math.PI - 0.39, ink)
           grip([0.131, -length * 0.68, 0.273], [0.064, -length * 0.34, 0.156])
-        } else if (name === 'trumpet' || name.endsWith('Trombone') || name === 'trombone') {
-          const l = name === 'trumpet' ? 0.62 : 0.94
+        } else if (name.toLowerCase().includes('trombone')) {
+          const extension = w.slides[voice] * 0.87
+          pipe(silver, [0, 0, 0], [0, 0, 1.11 + extension], 0.021)
+          pipe(silver, [0, -0.13, 0.12], [0, -0.13, 1.11 + extension], 0.021)
+          pipe(gold, [0, 0, 1.11 + extension], [0, -0.13, 1.11 + extension], 0.023)
+          pipe(gold, [0, -0.13, 0.12], [-0.22, 0.1, -0.16], 0.03)
+          pipe(gold, [-0.22, 0.1, -0.16], [-0.22, 0.1, 0.8], 0.036)
+          bell(-0.22, 0.1, 0.8, 0.178, Math.PI / 2)
+          pipe(gold, [0, 0, 0.32 + extension], [0, -0.13, 0.32 + extension], 0.019)
+          grip([0, -0.055, 0.32 + extension], [0, -0.045, 0.14])
+        } else if (name === 'trumpet') {
+          const l = 0.62
           pipe(gold, [0, 0, 0], [0, 0, l], 0.028)
           pipe(gold, [0, -0.137, 0.13], [0, -0.137, l], 0.027)
           pipe(gold, [0, -0.137, 0.13], [0, 0, 0.13], 0.022)
           for (let j = 0; j < 3; j++)
-            pipe(silver, [0, 0.06, 0.25 + j * 0.063], [0, -0.17, 0.25 + j * 0.063], 0.023)
+            pipe(
+              silver,
+              [0, 0.06 - ((trumpetValves(w.voices[voice]?.m) >> j) & 1) * 0.04, 0.25 + j * 0.063],
+              [0, -0.17, 0.25 + j * 0.063],
+              0.023,
+            )
           bell(0, 0, l, 0.151, Math.PI / 2)
           grip([0, 0.03, 0.32], [0, -0.13, 0.25])
         } else {
