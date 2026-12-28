@@ -86,10 +86,43 @@ export function hall(scene, software) {
     for (let i = -6; i <= 6; i++) {
       const h = 3.1 + 2.35 * Math.cos(i * 0.53)
       put('rod', i % 2 ? 0x98654c : 0xb58b61, x + i * 0.254, 1.7 + h / 2, -6.76, 0.108, h, 0.108)
+      put('rod', gold, x + i * 0.254, 1.7 + h, -6.76, 0.119, 0.049, 0.119)
       box(ink, x + i * 0.254, 2.09, -6.647, 0.14, 0.12, 0.03)
     }
     for (const d of [-1, 1]) box(gold, x + d * 1.84, 4, -6.85, 0.05, 7, 0.11)
     box(oak, x, 1.34, -6.66, 3.58, 0.35, 0.32)
+    // Each rank has a faceted crown and two vertical banks of amber lamps.
+    for (const d of [-1, 1]) {
+      const post = x + 1.74 * d
+      for (let j = -1; j <= 1; j++)
+        put(
+          'rod',
+          j === 0 ? 0xffe6aa : 0xc6894c,
+          post + j * 0.072,
+          4.31,
+          -6.62,
+          0.029,
+          3.65 - 0.67 * Math.abs(j),
+          0.029,
+        )
+      for (const h of [2.48, 4.31, 6.14])
+        box(gold, post, h, -6.55, 0.21, 0.21, 0.1, 0, 0, Math.PI / 4)
+      for (const rise of [0, 0.15])
+        line(gold, [x, 7.55 + rise, -6.59], [post, 6.25 + rise, -6.59], 0.035)
+      for (let j = 0; j < 6; j++) {
+        const a = 0.25 + j * 0.2
+        line(
+          j % 2 ? gold : paper,
+          [post - d * 0.15, 4.31, -6.64],
+          [post - d * 1.32 * Math.sin(a), 4.31 + 1.64 * Math.cos(a), -6.64],
+          0.017,
+        )
+      }
+    }
+    for (const y of [1.61, 2.32]) box(gold, x, y, -6.598, 3.39, 0.032, 0.04)
+    put('ring', gold, x, 7.44, -6.45, 0.31, 0.31, 0.44)
+    ball(paper, x, 7.44, -6.43, 0.174, 0.174, 0.17)
+    box(gold, x, 7.44, -6.52, 0.57, 0.57, 0.04, 0, 0, Math.PI / 4)
   }
   for (const x of [-10.4, 10.4]) {
     for (const d of [-1, 1]) box(gold, x + d * 0.79, 1.55, -7, 0.05, 3.1, 0.1)
@@ -159,7 +192,18 @@ export function hall(scene, software) {
         put('rod', paper, side * 11.67, 4, z + i * 0.11, 0.046, 1.3 - Math.abs(i) * 0.2, 0.046)
     }
     for (let i = 0; i < 6; i++) {
-      box(oak, side * 10.96, 3.8, -4.5 + i * 1.92, 2, 0.3, 1.92)
+      const z = -4.5 + i * 1.92
+      for (const k of [-1, 1]) {
+        const edge = z + k * 0.9
+        put('rod', gold, side * 9.97, 5.16, edge, 0.036, 0.7, 0.036)
+        ball(paper, side * 9.97, 5.54, edge, 0.065, 0.085, 0.065)
+        box(gold, side * 9.871, 4.32, edge, 0.048, 0.87, 0.036)
+      }
+      box(gold, side * 9.87, 3.94, z, 0.061, 0.036, 1.91)
+      box(gold, side * 9.97, 5.45, z, 0.068, 0.048, 1.92)
+      put('ring', gold, side * 9.88, 4.36, z, 0.33, 0.33, 0.27, 0, Math.PI / 2)
+      box(0xf4c489, side * 9.87, 4.36, z, 0.054, 0.325, 0.325, Math.PI / 4)
+      box(oak, side * 10.96, 3.8, z, 2, 0.3, 1.92)
       box(velvet, side * 9.98, 4.32, -4.5 + i * 1.92, 0.14, 0.91, 1.91)
       box(gold, side * 9.98, 4.81, -4.5 + i * 1.92, 0.2, 0.07, 1.93)
     }

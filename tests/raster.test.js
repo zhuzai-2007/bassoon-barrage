@@ -76,3 +76,20 @@ test('a shadow softens towards its edge and leaves the foreground untouched', ()
   scene.add(front)
   assert.ok(paint()[centre] > 240)
 })
+
+test('the follow spot relights cached stage pixels without accumulating brightness', () => {
+  const { scene, paint } = fixture()
+  const stage = plane(0x998855, -1.5)
+  stage.userData.architecture = true
+  scene.add(stage)
+  const open = paint()
+  const w = { x: 0, z: -1.5, lights: { fade: 1, lead: 1, answer: 0, x: 10, z: 10 } }
+  scene.userData.performance = w
+  const focused = paint()
+  w.x = 8
+  const dim = paint()
+  assert.ok(focused[centre] > open[centre] && open[centre] > dim[centre])
+  assert.deepEqual(paint(), dim)
+  w.lights.fade = 0
+  assert.deepEqual(paint(), open)
+})

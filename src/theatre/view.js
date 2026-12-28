@@ -1,3 +1,4 @@
+import { stageShader } from './lighting.js'
 import { ear } from './house.js'
 import { nearbyPlayer } from './tuning.js'
 import { keywork, palms } from './keywork.js'
@@ -33,6 +34,7 @@ export function renderer(canvas, backend = 'auto') {
     l.position.set(x, y, z)
     scene.add(l)
   }
+  const illuminate = cpu ? null : stageShader()
   const architecture = new T.Group()
   architecture.userData.architecture = true
   scene.add(architecture)
@@ -212,7 +214,7 @@ export function renderer(canvas, backend = 'auto') {
     })
     b.p.visible = !bench && shot !== 2
     if (shot === 1) {
-      camera.position.set(-3.55, 6.8, 16.7)
+      camera.position.set(6.25, 6.6, 16.2)
       camera.lookAt(0, 1.74, -0.7)
     } else if (shot === 2) {
       camera.position.set(-0.38, 2.46, 2.83)
@@ -258,6 +260,8 @@ export function renderer(canvas, backend = 'auto') {
     drawFoyer(frustum)
     drawBoat(w)
     draw(w, frustum, camera.position)
+    if (illuminate) illuminate(scene, w)
+    else scene.userData.performance = w
     const prepared = performance.now()
     engine.render(scene, camera)
     const submitted = performance.now()

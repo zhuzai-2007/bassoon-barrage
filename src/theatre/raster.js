@@ -1,3 +1,4 @@
+import { lightPixels } from './lighting.js'
 import * as T from 'three'
 
 // Software-only three-dimensional fallback. Keep the original scene graph and camera.
@@ -307,6 +308,7 @@ export function rasterizer(canvas) {
       target.pixels.set(savedPixels)
     }
     for (const o of scene.children) if (!o.userData.architecture) o.traverseVisible(draw)
+    lightPixels(target, width, height, camera, focal, scene.userData.performance)
     ctx.putImageData(image, 0, 0)
   }
   return {

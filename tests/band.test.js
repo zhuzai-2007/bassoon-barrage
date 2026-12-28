@@ -78,3 +78,17 @@ test('F horn levers track concert pitches and hold through small tuning bends', 
   assert.equal(hornValves(55), 1)
   assert.equal(hornValves(), 0)
 })
+
+test('the orchestra wash tracks the sounding section and releases on exit', () => {
+  const w = theatre()
+  const r = rehearsal(tide)
+  while (r.beat < 2.55) {
+    const n = tide.notes.find((n) => !n.voice && n.at <= r.beat && r.beat < n.end)
+    step(w, { pitch: n?.m, id: n?.at }, r)
+  }
+  assert.equal(w.lights.fade, 1)
+  assert.ok(w.lights.answer > 0)
+  assert.ok(Number.isFinite(w.lights.x) && Number.isFinite(w.lights.z))
+  for (let i = 0; i < 160; i++) step(w, {})
+  assert.equal(w.lights.fade, 0)
+})

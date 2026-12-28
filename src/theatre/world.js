@@ -1,3 +1,4 @@
+import { lights, cueLights } from './lighting.js'
 import { hearBand } from './balance.js'
 import {
   stations,
@@ -71,6 +72,7 @@ export function blocked(p, q) {
 export const dt = 1 / 120
 export function theatre() {
   return {
+    lights: lights(),
     tuning: null,
     listen: null,
     secondKeys: Array(10).fill(0),
@@ -326,6 +328,7 @@ export function step(w, input, r = null) {
     w.lifts[i] = approach(w.lifts[i], w.time < w.wait[i] ? 1 : 0, 4)
     if (i !== 6 && w.lifts[i] < 0.99) w.voices[i] = null
   }
+  cueLights(w, r, dt)
   moveKeys(w.secondKeys, w.voices[second.voice]?.m, dt)
   if (r) {
     hearBand(w, r, audience, dt)

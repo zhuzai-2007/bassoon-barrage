@@ -10,14 +10,18 @@ const browser = await chromium.launch({
 try {
   await mkdir('test-results', { recursive: true })
   const page = await browser.newPage({ viewport: { width: 960, height: 600 } })
+  const errors = []
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(msg.text())
+  })
   await page.setContent(
     '<style>body{margin:0}canvas{width:960px;height:600px}</style><canvas></canvas>',
   )
+  const backend = process.env.BACKEND || 'auto'
   const b = await build({
     stdin: {
       resolveDir: process.cwd(),
-      contents:
-        "import {renderer} from './src/theatre/view.js';window.draw=renderer(document.querySelector('canvas'))",
+      contents: `import {renderer} from './src/theatre/view.js';window.draw=renderer(document.querySelector('canvas'),${JSON.stringify(backend)})`,
     },
     bundle: true,
     write: false,
@@ -36,8 +40,11 @@ try {
         window.draw({ w, shot, yaw: 0.49, elevation: 0.38, zoom: 7.3, size: [960, 600, 1] }),
       { w, shot },
     )
-    await page.screenshot({ path: 'test-results/tide-' + shot + '.png' })
+    await page.screenshot({
+      path: 'test-results/tide-' + (backend === 'auto' ? '' : backend + '-') + shot + '.png',
+    })
   }
+  if (errors.length) throw Error(errors.join('\n'))
 } finally {
   await browser.close()
 }
