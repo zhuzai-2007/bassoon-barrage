@@ -1,6 +1,7 @@
 import { keyMotion, newKeys } from './woodwind.js'
+import { faceStage, ride, atLift, onDeck, travelLift, deckHeight } from './gallery.js'
 import { overWater, sail, beacons } from './voyage.js'
-import { followTempo } from './conducting.js'
+import { inviteSoloist, followTempo } from './conducting.js'
 import { lights, cueLights } from './lighting.js'
 import { hearBand } from './balance.js'
 import {
@@ -76,6 +77,9 @@ export const dt = 1 / 120
 export function theatre() {
   return {
     lights: lights(),
+    gallery: 0,
+    lookout: false,
+    elevator: null,
     voyage: null,
     lamps: 0,
     motif: [],
@@ -116,6 +120,9 @@ export function theatre() {
     beat: 0,
     signal: 0,
     cueAngle: 0,
+    invite: 0,
+    leadYaw: 0,
+    leadPitch: 0,
     gesture: 1,
     applause: 0,
     voices: [],
@@ -132,6 +139,9 @@ function say(w, s) {
   w.until = w.time + 4
 }
 export function interact(w) {
+  if (w.elevator || ride(w)) return
+  if (w.gallery) return say(w, '按 W 沿栏杆返回绿灯处，F 下楼。')
+  if (atLift(w) && w.tuning) return say(w, '先按 9 结束校音。')
   if (w.z > 15) return say(w, '前厅 · 排练结束后，靠近柜台按 F 交谈。')
   if (w.z < 7.5) {
     if (Math.hypot(brass.x - w.x, brass.z - w.z) > 2.4 || blocked(w, brass))
@@ -198,7 +208,7 @@ export function step(w, input, r = null) {
   w.time += dt
   w.drape = approach(w.drape, w.absorb ? 1 : 0, 0.56)
   let { x = 0, z = 0 } = input
-  if (w.voyage) x = z = 0
+  if (w.voyage || w.elevator) x = z = 0
   if (input.sit && Math.hypot(w.x - solo.x, w.z - solo.z) < 1.05) w.sit = true
   if (input.sit && atStool(w)) {
     w.sharing = true
@@ -228,20 +238,23 @@ export function step(w, input, r = null) {
     w.yaw += clamp(Math.atan2(Math.sin(delta), Math.cos(delta)), -0.067, 0.067)
     const dx = (x / len) * dt * 2.4,
       dz = (z / len) * dt * 2.4
-    if (open(w.x + dx, w.z, w.home, w.sharing, w.tuning)) {
+    if (w.gallery ? onDeck(w.x + dx, w.z) : open(w.x + dx, w.z, w.home, w.sharing, w.tuning)) {
       w.x += dx
       w.walk = !!dx
     }
-    if (open(w.x, w.z + dz, w.home, w.sharing, w.tuning)) {
+    if (w.gallery ? onDeck(w.x, w.z + dz) : open(w.x, w.z + dz, w.home, w.sharing, w.tuning)) {
       w.z += dz
       w.walk ||= !!dz
     }
     if (w.walk) w.stride += dt * 9.6
     if (Math.hypot(w.x - solo.x, w.z - solo.z) > 1) w.home = false
     if (!w.sit && w.sharing && Math.hypot(w.x - stool.x, w.z - stool.z) > 0.47) w.sharing = false
-    w.y = approach(w.y, floor(w.z), 1.4)
+    if (!w.gallery) w.y = approach(w.y, floor(w.z), 1.4)
   }
-  w.y = approach(w.y, floor(w.z) - (w.sharing ? stool.drop * (1 - w.stand) : 0), 0.8)
+  if (w.elevator) travelLift(w, dt)
+  else if (w.gallery) w.y = deckHeight
+  else w.y = approach(w.y, floor(w.z) - (w.sharing ? stool.drop * (1 - w.stand) : 0), 0.8)
+  if (w.elevator || (w.gallery && !w.walk)) faceStage(w, dt)
   sail(w, dt)
   w.tuck = approach(w.tuck, w.time < w.careful ? 1 : 0, 4)
   w.duck = approach(w.duck, input.duck ? 1 : 0, input.duck ? 7 : 5)
@@ -311,8 +324,9 @@ export function step(w, input, r = null) {
         applauded: false,
       })
   }
+  const visible = !!r && !blocked(w, { x: 0, z: 6.2 })
+  inviteSoloist(w, r, visible, dt)
   if (r) {
-    const visible = !blocked(w, { x: 0, z: 6.2 })
     followTempo(r, input, visible, dt)
     perform(r, dt, pitch, visible, voice?.v)
   }
@@ -356,7 +370,7 @@ export function step(w, input, r = null) {
   } else measure(w, dt)
   if (r?.target)
     audience.forEach((p, i) => {
-      const distance = Math.hypot(w.x - p.x, w.z - p.z),
+      const distance = Math.hypot(w.x - p.x, w.z - p.z, w.gallery || w.elevator ? w.y : 0),
         a = w.people[i]
       if (distance < 19 + (i % 9) && !blocked(w, p)) {
         a.exposure += dt

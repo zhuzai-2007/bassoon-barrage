@@ -40,6 +40,10 @@ export function drawMap(canvas, w) {
   label('哨片台', -7, -9.3, gold)
   label('后台', w.tuning ? 0 : 3, -10)
   label('W  ↑', 0, -15.2, gold)
+  for (const side of [-1, 1]) {
+    rect(side * 10.96 - 1, -5.46, 2, 1.92, green)
+    label('楼座', side * 10.96, -6.1, green)
+  }
   label('巴松席', -1, 5.2, green)
   label('合排凳', 6.3, 0.5, green)
   label('观众席', 0, 16.8)

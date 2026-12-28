@@ -62,3 +62,24 @@ export function curtainCall(w) {
   const lower = ease(0.16, 0.58) - ease(2.99, 3.4)
   return { turn, bow, lower, stride: Math.sin(turn * Math.PI * 4) }
 }
+
+// Invite the bassoon with the free hand on the upbeat, hold eye contact through
+// the call, then release well before the answering section starts to play.
+export function inviteSoloist(w, r, visible, dt) {
+  const beat = r ? ((r.beat % 4) + 4) % 4 : 0
+  const ready =
+    visible && r?.score.interactive && r.beat >= -1 && r.beat < r.score.beats - 1 && w.z < 6.2
+  const target = ready
+    ? beat > 3
+      ? beat - 3
+      : beat < 1.42
+        ? Math.min(1, (1.42 - beat) / 0.55)
+        : 0
+    : 0
+  const smooth = (a, b, rate) => a + Math.max(-rate * dt, Math.min(rate * dt, b - a))
+  const angle = Math.atan2(-w.x, Math.max(0.01, 6.2 - w.z))
+  const tilt = Math.atan2(w.y + 0.53 * w.stand, Math.max(0.75, Math.hypot(w.x, 6.2 - w.z)))
+  w.invite = smooth(w.invite, target, 3.5)
+  w.leadYaw = smooth(w.leadYaw, Math.max(-1.22, Math.min(1.22, angle)), 4)
+  w.leadPitch = smooth(w.leadPitch, Math.min(0.52, tilt), 2)
+}

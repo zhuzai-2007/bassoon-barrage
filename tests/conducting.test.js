@@ -79,3 +79,20 @@ test('the conductor turns toward actual applause before bowing and returning', (
   assert.equal(curtainCall(w).turn, 0)
   assert.equal(curtainCall(w).lower, 0)
 })
+test('the conductor looks up to the correct gallery on the pickup and releases for the answer', () => {
+  for (const side of [-1, 1]) {
+    const w = theatre(),
+      r = rehearsal(ferry)
+    Object.assign(w, { gallery: side, x: side * 10.7, z: 2, y: 3.95, stand: 1, home: false })
+    while (r.beat < 0) step(w, {}, r)
+    assert.ok(w.invite > 0.95 && w.leadPitch > 0.3 && w.leadYaw * side < -0.95)
+    while (r.beat < 2) step(w, { pitch: 50, id: 1 }, r)
+    assert.equal(w.invite, 0)
+    assert.ok(r.answer)
+  }
+  const w = theatre(),
+    r = rehearsal(ferry)
+  Object.assign(w, { x: 0, z: -10, stand: 1, home: false })
+  while (r.beat < 0.2) step(w, {}, r)
+  assert.equal(w.invite, 0)
+})

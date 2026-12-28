@@ -203,7 +203,9 @@ export function hall(scene, software) {
       box(gold, side * 9.97, 5.45, z, 0.068, 0.048, 1.92)
       put('ring', gold, side * 9.88, 4.36, z, 0.33, 0.33, 0.27, 0, Math.PI / 2)
       box(0xf4c489, side * 9.87, 4.36, z, 0.054, 0.325, 0.325, Math.PI / 4)
-      box(oak, side * 10.96, 3.8, z, 2, 0.3, 1.92)
+      if (i) box(oak, side * 10.96, 3.8, z, 2, 0.3, 1.92)
+      if (i === 0 || i === 5)
+        box(gold, side * 10.96, 4.87, z + (i ? 0.943 : -0.943), 2, 0.073, 0.073)
       box(velvet, side * 9.98, 4.32, -4.5 + i * 1.92, 0.14, 0.91, 1.91)
       box(gold, side * 9.98, 4.81, -4.5 + i * 1.92, 0.2, 0.07, 1.93)
     }

@@ -1,3 +1,4 @@
+import { atLift } from './gallery.js'
 import { showPart, excerpt } from './part.js'
 import { embark, pierHint } from './voyage.js'
 import { seatPanel, moveSeat } from './house.js'
@@ -141,6 +142,8 @@ function facing() {
     return Math.atan2(world.z - s.z, s.x - world.x) - 0.21
   }
   const t = Math.max(0, Math.min(1, (world.z - 11) / 5))
+  if (world.gallery && world.lookout) return (world.gallery * Math.PI) / 2
+  if (world.elevator || world.gallery) return Math.PI
   return yaw + (Math.PI - 0.49) * t * t * (3 - 2 * t)
 }
 const bench = /** @type {HTMLDialogElement} */ ($('bench'))
@@ -231,7 +234,7 @@ $('guide').onclick = () => {
   canvas.focus()
 }
 $('tour').onclick = () => {
-  if (!audio || run || paused || world.voyage) return
+  if (!audio || run || paused || world.voyage || world.gallery || world.elevator) return
   clear()
   switchView(0)
   if (world.tuning) world.tuning = null
@@ -328,6 +331,10 @@ window.onkeydown = (e) => {
   if (shot && /^(Key[WASDE]|Arrow.*)$/.test(code)) switchView(0)
   if (code === 'KeyP' && run?.score.interactive) return $('readPart').click()
   if (code === 'KeyP' && !run) $('guide').click()
+  if (code === 'KeyE' && world.gallery && !world.elevator) {
+    world.lookout = !world.lookout
+    return
+  }
   if (code === 'KeyE' && !keys.size) stepSeat = true
   keys.add(code)
   if (world.tuning && code === 'KeyF') return
@@ -489,7 +496,7 @@ function beginRehearsal(score) {
 function panel() {
   tuner(world)
   showSeat()
-  $('tour').hidden = !!run || !!world.voyage
+  $('tour').hidden = !!run || !!world.voyage || !!world.gallery || !!world.elevator
   $('rehearsal').toggleAttribute('disabled', !!world.voyage || !!world.tuning)
   if (!run) $('rehearsal').textContent = pierConcert() ? '回台演夜曲' : '开始排练'
   const air = world.breath
@@ -585,47 +592,60 @@ function panel() {
       $('salute').textContent = '看观众 · ' + claps + ' 鼓掌 / ' + rises + ' 起立'
     }
     const h = nearby(world)
-    const route =
-      world.z > 29.35
-        ? pierHint(world)
-        : h
-          ? 'F 交谈 · ' + h.person
-          : world.z > 18
-            ? 'W 回剧场 · A 找小满，D 找老秦 · S 从中央偏右出海'
-            : world.z > 14
-              ? '中央门按 S 进入临港前厅'
-              : atStool(world)
-                ? '合排凳 · 试试《小星星》里的第六、七把位'
-                : atBench(world)
-                  ? 'F 打开哨片盒'
-                  : world.z < -7.5
-                    ? '工作台在后台左侧 · 靠近绿灯'
-                    : world.z > 7.5
-                      ? 'W 回舞台 · S 穿过后排中央门去前厅'
-                      : Math.abs(world.x) > 9.9
-                        ? 'W 沿侧廊进入后台'
-                        : world.z > 4.4
-                          ? 'A 沿台前向左到侧廊，再按 W 进后台'
-                          : '去工作台 · S 离座，沿台前向左到侧廊，再按 W 进后台'
+    const route = world.elevator
+      ? '升降中 · 可以继续吹奏'
+      : atLift(world)
+        ? world.tuning
+          ? '按 9 结束校音'
+          : 'F ' + (world.gallery ? '下楼回舞台 · E 俯瞰' : '上楼座 · 可从高处领奏')
+        : world.gallery
+          ? 'E 切换俯瞰 · W 回绿灯，F 下楼'
+          : world.z > 29.35
+            ? pierHint(world)
+            : h
+              ? 'F 交谈 · ' + h.person
+              : world.z > 18
+                ? 'W 回剧场 · A 找小满，D 找老秦 · S 从中央偏右出海'
+                : world.z > 14
+                  ? '中央门按 S 进入临港前厅'
+                  : atStool(world)
+                    ? '合排凳 · 试试《小星星》里的第六、七把位'
+                    : atBench(world)
+                      ? 'F 打开哨片盒'
+                      : world.z < -7.5
+                        ? '工作台在后台左侧 · 靠近绿灯'
+                        : world.z > 7.5
+                          ? 'W 回舞台 · S 穿过后排中央门去前厅'
+                          : Math.abs(world.x) > 9.9
+                            ? 'W 沿侧廊找绿灯升降台，再往前是后台'
+                            : world.z > 4.4
+                              ? 'A 沿台前向左到侧廊，再按 W 进后台'
+                              : '去工作台 · S 离座，沿台前向左到侧廊，再按 W 进后台'
     $('route').textContent =
       world.z > 18
         ? route
         : '哨片「' + reeds[equipped.index].name + '」 ' + signed(equipped.trim) + '　' + route
-    $('place').textContent = world.voyage
-      ? '末班渡船 · ' +
-        Math.ceil((24 - world.voyage.time) / (world.voyage.returning ? 2.65 : 1)) +
-        ' 秒'
-      : world.z > 29.35
-        ? '夜渡栈桥'
-        : world.z > 18
-          ? '临港前厅'
-          : world.z >= 14.22
-            ? '后排通廊'
-            : world.z >= 7.5
-              ? '观众席 · F 询问附近观众'
-              : world.z < -7.5
-                ? '后台 · 由两侧门返回'
-                : '舞台 · 绕过指挥台前往观众席'
+    $('place').textContent = world.elevator
+      ? '舞台升降台'
+      : world.gallery
+        ? world.x < 0
+          ? '左楼座'
+          : '右楼座'
+        : world.voyage
+          ? '末班渡船 · ' +
+            Math.ceil((24 - world.voyage.time) / (world.voyage.returning ? 2.65 : 1)) +
+            ' 秒'
+          : world.z > 29.35
+            ? '夜渡栈桥'
+            : world.z > 18
+              ? '临港前厅'
+              : world.z >= 14.22
+                ? '后排通廊'
+                : world.z >= 7.5
+                  ? '观众席 · F 询问附近观众'
+                  : world.z < -7.5
+                    ? '后台 · 由两侧门返回'
+                    : '舞台 · 绕过指挥台前往观众席'
     $('tickets').textContent = hosts
       .map(
         (h) =>
@@ -814,7 +834,7 @@ function submitFrame() {
       selected: trial?.index,
       w: world,
       host: request.open ? nearby(world) : null,
-      yaw: facing(),
+      yaw: world.gallery || world.elevator ? yaw : facing(),
       elevation,
       zoom,
       size: [innerWidth, innerHeight, devicePixelRatio],

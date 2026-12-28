@@ -1,3 +1,4 @@
+import { liftModels } from './gallery.js'
 import { byVoice } from './seating.js'
 import { boardwalk } from './pier.js'
 import { stroke, curtainCall } from './conducting.js'
@@ -111,7 +112,9 @@ export function renderer(canvas, backend = 'auto') {
       )
       .sub(new V(-0.648, 0.039, 0).applyQuaternion(instrument.quaternion))
     const support = (x, z) =>
-      w.voyage ? 0 : floor(w.z - x * Math.sin(w.yaw) + z * Math.cos(w.yaw)) - w.y
+      w.voyage || w.gallery || w.elevator
+        ? 0
+        : floor(w.z - x * Math.sin(w.yaw) + z * Math.cos(w.yaw)) - w.y
     for (let j = 0; j < 2; j++) {
       const grip = new V(...palms[j])
         .applyQuaternion(instrument.quaternion)
@@ -176,15 +179,20 @@ export function renderer(canvas, backend = 'auto') {
     c.limbs[0](hand.toArray(), 0.88, 0, stride)
     const lift = w.signal ? Math.min(1, Math.max(0, (beat - 1.5) * 3), (4 - beat) * 3) : 0
     const glance = T.MathUtils.clamp(w.cueAngle, -1.04, 1.04)
+    const lead = w.invite * (1 - lift) * (1 - lower)
+    const point = lead * Math.sin(w.leadYaw)
     c.head.rotation.set(
-      0.08 + 0.27 * bow + 0.04 * Math.cos(beat * Math.PI * 2),
-      -0.78 + lift * glance,
+      0.08 - lead * w.leadPitch + 0.27 * bow + 0.04 * Math.cos(beat * Math.PI * 2),
+      -0.78 + lift * glance + lead * w.leadYaw,
       0,
     )
     const cue = new V(
-      0.38 + 0.33 * Math.sin(glance) * lift,
-      0.57 - 0.22 * lower + lift * amplitude * (w.signal >= 3 ? 0.58 : 0.35),
-      0.36 + 0.21 * lift,
+      0.38 + 0.33 * Math.sin(glance) * lift + 0.34 * point,
+      0.57 +
+        lead * (0.26 + w.leadPitch * 0.63) -
+        0.22 * lower +
+        lift * amplitude * (w.signal >= 3 ? 0.58 : 0.35),
+      0.36 + 0.21 * lift + 0.21 * lead,
     ).applyAxisAngle(axis, -0.78)
     c.limbs[1](cue.toArray(), 0.88, 0, stride)
     const direction = new V(
@@ -222,6 +230,35 @@ export function renderer(canvas, backend = 'auto') {
       if (w.z < 35 && camera.position.z < 30)
         camera.position.x = 2 + (camera.position.x - 2) * (1 - behind)
       camera.lookAt(w.x, w.y + 1.48, w.z)
+    }
+    const upper = !shot && (w.gallery || w.elevator)
+    const lane = !shot && !upper && Math.abs(w.x) > 9.24 && w.z < 6.4 && w.z > -7.45 && !w.tuning
+    const wide = upper && !w.lookout
+    const fov = wide ? 68 : 45
+    if (camera.fov !== fov) {
+      camera.fov = fov
+      camera.updateProjectionMatrix()
+    }
+    if (lane) {
+      const side = Math.sign(w.x)
+      camera.position.set(side * 5.47, 3.18, Math.min(5.93, w.z + 2.08))
+      camera.lookAt(w.x, 1.41, w.z)
+    }
+    if (upper) {
+      const side = w.gallery || w.elevator.side
+      const a = side * (yaw - 0.49)
+      if (w.lookout) {
+        camera.position.set(side * 9.7, 6.22, w.z)
+        camera.lookAt(0, 1.44 + 3 * (elevation - 0.38), 0.45 + 4 * Math.sin(a))
+      } else {
+        const gap = Math.min(4, zoom * 0.52, w.z + 6.92)
+        camera.position.set(
+          side * (11.2 - 0.46 * Math.sin(a)),
+          Math.min(9, w.y + 1.55 + elevation * 1.57),
+          w.z - gap,
+        )
+        camera.lookAt(w.x - side * 0.16, w.y + 1.48, w.z)
+      }
     }
     if (!shot && w.voyage) {
       const mix = T.MathUtils.smoothstep(Math.min(w.voyage.time, 24 - w.voyage.time), 0.05, 1.28)
@@ -314,6 +351,7 @@ export function renderer(canvas, backend = 'auto') {
     if (racks.visible) drawStands(frustum)
     drawHall(frustum)
     drapes.begin()
+    liftModels(w, drapes.put)
     if (w.drape > 0) {
       const height = 5.84 * w.drape
       for (const x of [-8, -4, 0, 4, 8]) {
