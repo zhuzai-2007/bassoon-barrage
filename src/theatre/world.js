@@ -316,7 +316,7 @@ export function step(w, input, r = null) {
     followTempo(r, input, visible, dt)
     perform(r, dt, pitch, visible, voice?.v)
   }
-  if (r && r.beat >= r.score.beats && r.right > 0) w.applause = w.time + 3.4
+  if (r && !r.score.practice && r.beat >= r.score.beats && r.right > 0) w.applause = w.time + 3.4
   if (r && r.beat < 0) w.applause = 0
   w.beat = r ? r.beat + 4 : w.beat + dt * 1.6
   w.signal = r?.sections || 0

@@ -93,6 +93,26 @@
       max-width: 90vw;
       pointer-events: none;
     }
+    #bassPart {
+      display: block;
+      width: 100%;
+      max-height: 120px;
+      background: #f7e9cc;
+      margin: 6px 0;
+      border-radius: 3px;
+    }
+    #bassPart[hidden] {
+      display: none;
+    }
+    #readPart {
+      padding: 0 6px;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    #bar {
+      flex-wrap: wrap;
+      align-items: center;
+    }
     #strip {
       position: relative;
       height: 63px;
@@ -322,6 +342,10 @@
     #review button {
       pointer-events: auto;
       margin-left: 12px;
+    }
+    #audition {
+      font-size: 13px;
+      white-space: nowrap;
     }
     #section {
       padding: 3px;
@@ -831,7 +855,7 @@
     <small>1–7 吹奏 · Shift 高八度 · Z 至 M 低八度</small>
     <p>
       <select id="section" aria-label="声部"></select
-      >　<span id="audition">按住 I 试音 · * 合成音色</span>
+      >　<span id="audition">I 试音 · * 合成音色</span>
     </p>
     <small id="stats"></small>
     <small id="route"></small>
@@ -848,14 +872,15 @@
   <footer hidden id="desk">
     <div id="bar">
       <b id="beat"></b><small id="tempo" title="按住逗号渐慢，句号渐快。松开回原速。"></small
-      ><small hidden id="roster"></small><b id="cue"></b>
+      ><small hidden id="roster"></small><b id="cue"></b><button id="readPart">五线谱 · P</button>
     </div>
+    <svg id="bassPart" hidden aria-label="巴松分谱 · 低音谱号" viewBox="0 0 840 120"></svg>
     <div id="strip"></div>
     <small id="help"></small>
   </footer>
   <aside hidden id="review">
-    <span id="report"></span><button id="salute" hidden>看观众</button
-    ><button id="dismiss">收起</button>
+    <span id="report"></span><button hidden id="retry"></button
+    ><button id="salute" hidden>看观众</button><button id="dismiss">收起</button>
   </aside>
   <div id="msg"></div>
   <dialog id="parts" aria-labelledby="partsTitle">

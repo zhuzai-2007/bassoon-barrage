@@ -1,3 +1,4 @@
+import { showPart, excerpt } from './part.js'
 import { embark, pierHint } from './voyage.js'
 import { seatPanel, moveSeat } from './house.js'
 import { startTour, nearbyPlayer } from './tuning.js'
@@ -325,6 +326,7 @@ window.onkeydown = (e) => {
   if (code === 'KeyU') $('detail').click()
   if (code === 'KeyO') $('shot').click()
   if (shot && /^(Key[WASDE]|Arrow.*)$/.test(code)) switchView(0)
+  if (code === 'KeyP' && run?.score.interactive) return $('readPart').click()
   if (code === 'KeyP' && !run) $('guide').click()
   if (code === 'KeyE' && !keys.size) stepSeat = true
   keys.add(code)
@@ -375,11 +377,37 @@ canvas.onwheel = (e) => {
   if (world.tuning) world.tuning.manual = true
   zoom = Math.max(3.8, Math.min(12, zoom + e.deltaY * 0.006))
 }
+const scorePage = /** @type {SVGSVGElement} */ (document.querySelector('#bassPart'))
+let notation = false,
+  retry
+$('readPart').onclick = () => {
+  notation = !notation
+  canvas.focus()
+}
+$('retry').onclick = () => {
+  if (!retry || run || world.tuning || world.voyage) return
+  if (paused) pause()
+  options.selectedIndex = repertoire.indexOf(retry.original)
+  beginRehearsal(retry.score)
+  run.nextPlan = retry.plan
+  run.choice = retry.choice
+}
 function finish() {
   const { right, miss, wrong, over, bars, entries, score } = run
   const total = right + miss + wrong,
     most = bars.reduce((a, b, i) => (b > (bars[a] || 0) ? i : a), 0)
+  if (!score.practice) {
+    retry =
+      score.interactive && bars[most]
+        ? { score: excerpt(score, most), original: score, plan: run.nextPlan, choice: run.choice }
+        : null
+  }
+  $('retry').hidden = !retry
+  if (retry)
+    $('retry').textContent =
+      '慢练第 ' + (retry.score.first + 1) + '–' + (retry.score.first + 2) + ' 小节'
   $('report').textContent =
+    (score.practice ? '慢练 · ' : '') +
     (total ? '音高吻合 ' + Math.round((100 * right) / total) + '%' : '尚未进入分谱') +
     ' · 错音 ' +
     wrong.toFixed(1) +
@@ -391,11 +419,11 @@ function finish() {
     (breath ? ' · 断气 ' + (world.breath.breaks - run.breaks) + ' 次' : '') +
     (score.interactive ? ' · 回应 ' + entries + ' 次' : '') +
     (score.band ? ' · 打击乐进入 ' + run.drumEntries + ' 次' : '') +
-    (bars[most] ? ' · 重练第 ' + (most + 1) + ' 小节' : '') +
+    (bars[most] && !score.interactive ? ' · 重练第 ' + (most + 1) + ' 小节' : '') +
     (world.elbows > run.startElbows
       ? ' · 右肘抢拍 ' + (world.elbows - run.startElbows) + ' 次'
       : '')
-  $('salute').hidden = run.beat < score.beats
+  $('salute').hidden = !!score.practice || run.beat < score.beats
   run = null
   options.disabled = section.disabled = false
   $('desk').hidden = true
@@ -419,6 +447,9 @@ $('rehearsal').onclick = () => {
     finish()
     return
   }
+  beginRehearsal(repertoire[+options.value])
+}
+function beginRehearsal(score) {
   clear()
   if (pierConcert()) {
     Object.assign(world, {
@@ -436,7 +467,8 @@ $('rehearsal').onclick = () => {
     switchView(0)
     if (!map.hidden) $('guide').click()
   }
-  run = rehearsal(repertoire[+options.value], editor.saved)
+  run = rehearsal(score, editor.saved)
+  scorePage.dataset.page = ''
   run.startElbows = world.elbows
   run.breaks = world.breath.breaks
   last = ctx.currentTime
@@ -525,7 +557,7 @@ function panel() {
   const keyDisplay = !run && !world.tuning && keys.has('KeyI') && world.woodKeys[audition]
   $('audition').textContent = keyDisplay
     ? '实音 ' + label(auditions.get(audition).pitch + auditionOffset) + ' · ↑↓ 半音'
-    : '按住 I 试音 · * 合成音色'
+    : 'I 试音 · * 合成音色'
   canvas.dataset.pads = keyDisplay
     ? world.woodKeys[audition].map((n) => Math.round(n)).join('')
     : ''
@@ -612,6 +644,12 @@ function panel() {
   const { beat, score, locked, answer, choice, held: duration } = run,
     first = Math.max(0, Math.floor(beat / 4) * 4),
     strip = $('strip')
+  const written = score.interactive && notation
+  $('readPart').hidden = !score.interactive
+  $('readPart').textContent = written ? '键位 · P' : '五线谱 · P'
+  scorePage.toggleAttribute('hidden', !written)
+  strip.hidden = !!written
+  if (written) showPart(scorePage, run, first)
   if (strip.dataset.page !== String(first)) {
     strip.dataset.page = String(first)
     strip.replaceChildren()
@@ -642,7 +680,11 @@ function panel() {
   $('beat').textContent =
     beat < 0
       ? '准备拍 ' + Math.ceil(-beat)
-      : '第 ' + (first / 4 + 1) + ' 小节　' + (1 + Math.floor(beat % 4)) + ' / 4'
+      : (score.practice ? '慢练 · 第 ' : '第 ') +
+        (first / 4 + 1 + (score.first || 0)) +
+        ' 小节　' +
+        (1 + Math.floor(beat % 4)) +
+        ' / 4'
   $('tempo').hidden = !score.interactive
   $('tempo').textContent = ', 慢　' + Math.round(run.tempo) + ' BPM　. 快'
   canvas.dataset.tempo = String(run.tempo)
