@@ -1,3 +1,4 @@
+import { acoustics } from './acoustics.js'
 import { attenuation, seatGain } from './balance.js'
 import { ear } from './house.js'
 import { localPlayer } from './tuning.js'
@@ -6,6 +7,7 @@ import { byVoice } from './seating.js'
 import { blocked } from './world.js'
 import { bankFor, banks, root } from './music.js'
 export async function sampler(ctx, output = ctx.destination, embedded = null) {
+  const room = acoustics(ctx, output)
   const buffers = new Map(),
     active = new Map(),
     loops = new Map()
@@ -57,7 +59,7 @@ export async function sampler(ctx, output = ctx.destination, embedded = null) {
       p.pan.value = pan
       if (n.cutoff && n.cutoff < 18000) f.Q.value = -4
       f.frequency.value = wall ? 1800 : (n.cutoff ?? 18000)
-      src.connect(g).connect(f).connect(p).connect(output)
+      src.connect(g).connect(f).connect(p).connect(room.input)
       src.onended = () => {
         // Leave the note ID latched until release so a short sample never retriggers.
         if (active.get(i)?.src === src) a.ended = true
@@ -91,9 +93,11 @@ export async function sampler(ctx, output = ctx.destination, embedded = null) {
     }
   }
   return {
+    move: room.move,
     play,
     stop,
-    silence() {
+    silence(keepTail = false) {
+      if (!keepTail) room.quiet()
       for (const i of active.keys()) stop(i)
     },
   }
@@ -102,6 +106,7 @@ export async function sampler(ctx, output = ctx.destination, embedded = null) {
 export function mix(audio, world, run, yaw) {
   const seat = ear(world),
     listener = seat || world
+  audio.move?.(listener.z, world.drape ?? 0)
   if (seat) yaw = seat.yaw
   for (let i = 0; i < byVoice.length; i++) {
     if (!world.voices[i]) {

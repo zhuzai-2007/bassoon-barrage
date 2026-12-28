@@ -42,12 +42,12 @@ const section = /** @type {HTMLSelectElement} */ ($('section'))
 repertoire.forEach((s, i) => options.add(new Option(s.title + ' · ' + s.bpm + ' BPM', String(i))))
 for (const [voice, { name }] of auditions) section.add(new Option(name, String(voice)))
 for (const el of [options, section]) el.onchange = () => canvas.focus()
-function clear() {
+function clear(keepTail = false) {
   stepSeat = false
   keys.clear()
   held.length = 0
   room?.quiet()
-  audio?.silence()
+  audio?.silence(keepTail)
 }
 const parts = /** @type {HTMLDialogElement} */ ($('parts'))
 const tideIndex = repertoire.findIndex((s) => s.band)
@@ -233,6 +233,10 @@ function listenAt(i) {
   switchView(6)
 }
 const showSeat = seatPanel(world, listenAt)
+$('drape').onclick = () => {
+  if (!paused && shot === 6) world.absorb = !world.absorb
+  canvas.focus()
+}
 $('listen').onclick = () => (shot === 6 ? switchView(0) : listenAt(selectedSeat))
 function switchView(n) {
   world.listen = n === 6 ? selectedSeat : null
@@ -359,7 +363,7 @@ function finish() {
   $('desk').hidden = true
   $('review').hidden = false
   $('rehearsal').textContent = '开始排练'
-  clear()
+  clear(!$('salute').hidden)
 }
 $('salute').onclick = () => switchView(4)
 $('dismiss').onclick = () => {
@@ -422,6 +426,14 @@ function panel() {
       : air.air < 0.2
         ? '松键换气'
         : '余气 ' + Math.round(air.air * 100) + '%'
+  if (shot === 6) {
+    const d = world.drape
+    $('drape').textContent =
+      (world.absorb ? '升起' : '放下') +
+      '吸声幕 · ' +
+      (d === 0 ? '音乐厅 1.9 秒' : d === 1 ? '排练 0.72 秒' : '已降 ' + Math.round(d * 100) + '%')
+    $('drape').setAttribute('aria-pressed', String(world.absorb))
+  }
   canvas.dataset.air = String(air.air)
   canvas.dataset.fingers = air.keys.map((k) => Math.round(k * 2)).join('')
   canvas.dataset.gain = String(world.voices[0]?.v ?? 0)

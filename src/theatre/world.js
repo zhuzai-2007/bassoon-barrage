@@ -77,6 +77,8 @@ export function theatre() {
     lights: lights(),
     voyage: null,
     lamps: 0,
+    absorb: false,
+    drape: 0,
     festival: -10,
     tuning: null,
     listen: null,
@@ -190,6 +192,7 @@ const approach = (v, t, rate) => v + clamp(t - v, -rate * dt, rate * dt)
 export function step(w, input, r = null) {
   const before = distances(w)
   w.time += dt
+  w.drape = approach(w.drape, w.absorb ? 1 : 0, 0.56)
   let { x = 0, z = 0 } = input
   if (w.voyage) x = z = 0
   if (input.sit && Math.hypot(w.x - solo.x, w.z - solo.z) < 1.05) w.sit = true

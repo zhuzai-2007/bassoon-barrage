@@ -16,7 +16,7 @@ try {
  import {tide} from './src/theatre/band.js'
  import {step,theatre} from './src/theatre/world.js'
  window.capture=async()=>{
- const rate=46080,ctx=new OfflineAudioContext(2,Math.ceil(rate*(tide.beats*60/tide.bpm+.5)),rate)
+ const rate=46080,ctx=new OfflineAudioContext(2,Math.ceil(rate*(tide.beats*60/tide.bpm+2)),rate)
  const audio=await sampler(ctx),r=rehearsal(tide),w=theatre()
  r.beat=0
  const played=new Set()
@@ -30,7 +30,7 @@ try {
  mix(audio,w,r,.49)
  w.voices.forEach((v,i)=>{if(v)played.add(i)})
  if(r.beat<tide.beats)pause=ctx.suspend(ctx.currentTime+1/120)
- else audio.silence()
+ else audio.silence(true)
  await ctx.resume()
  }
  const result=await rendering

@@ -48,6 +48,7 @@ export function renderer(canvas, backend = 'auto') {
   const planks = batch(pier, software)
   boardwalk(planks.put, planks.line)
   const drawPier = planks.freeze()
+  const drapes = batch(scene, software)
   const drawHall = hall(architecture, software)
   const drawFoyer = foyer(architecture, software),
     drawBoat = waterfront(scene, software)
@@ -297,6 +298,26 @@ export function renderer(canvas, backend = 'auto') {
     pier.visible = !(w.voyage && w.z > 35.85 && camera.position.z < 35.8)
     if (pier.visible) drawPier(frustum)
     drawHall(frustum)
+    drapes.begin()
+    if (w.drape > 0) {
+      const height = 5.84 * w.drape
+      for (const x of [-8, -4, 0, 4, 8]) {
+        for (let j = -6; j <= 6; j++)
+          drapes.put(
+            'box',
+            j % 2 ? 0x59172b : 0x882443,
+            x + j * 0.254,
+            8.04 - height / 2,
+            -6.29 + (j % 2 ? 0.05 : 0),
+            0.255,
+            height,
+            0.095,
+          )
+        for (const h of [0.03, 0.115])
+          drapes.put('box', 0xe6b65b, x, 8.04 - height + h, -6.215, 3.31, 0.034, 0.05)
+      }
+    }
+    drapes.end()
     drawFoyer(frustum)
     drawBoat(w)
     draw(w, frustum, camera.position)
