@@ -234,3 +234,6 @@ Original octet composed for this project. Additional flute, oboe, clarinet, horn
 
 潮线 · 46 席
 Original wind band score written for Harbour Theatre. Piccolo sustain and isolated bass drum, snare drum, suspended cymbal and triangle strikes from VSCO 2 Community Edition (including VSCO 1 Percussion), CC0. Source paths and checksums in docs/band-samples.json.
+
+港湾剧院 · 合成声部
+Original isolated notes for bass clarinet (LC), alto, tenor and baritone saxophones (SA, ST, SB), bass trombone (BT) and euphonium (EU). Generated from additive harmonics and filtered noise by scripts/synth-winds.py. No external source recordings used for these instruments.

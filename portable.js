@@ -20,8 +20,11 @@ const plates = Object.fromEntries(
     .filter((f) => /^[a-z]+\.(jpg|png)$/.test(f))
     .map((f) => [f, data('public/guide/' + f, f.endsWith('jpg') ? 'image/jpeg' : 'image/png')]),
 )
+const duetAssets = Object.fromEntries(
+  Object.entries(assets).filter(([path]) => /\/[BT]\d+\.mp3$/.test(path)),
+)
 const code = `const offlineGuide=${JSON.stringify(plates)};
-const offlineSounds=${JSON.stringify(assets)};
+const offlineSounds=${JSON.stringify(duetAssets)};
 const offlineStage=URL.createObjectURL(new Blob([atob("${readFileSync('public/dist/renderer.js').toString('base64')}")],{type:'text/javascript'}));
 ${read('public/dist/game.js')}`
 const page = read('public/index.html')

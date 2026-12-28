@@ -1,6 +1,11 @@
+import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
+async function standalone(page, file) {
+  if (process.env.TEST_CONTENT) await page.setContent(await readFile(file, 'utf8'))
+  else await page.goto(pathToFileURL(file).href)
+}
 const b = await chromium.launch({
   executablePath: process.env.CHROME,
   args: ['--enable-unsafe-swiftshader'],
@@ -13,11 +18,8 @@ try {
     })
     const errors = []
     p.on('pageerror', (e) => errors.push(e.message))
-    await p.goto(
-      offline
-        ? pathToFileURL('Bassoon-Barrage.html').href
-        : process.env.BASE_URL || 'http://127.0.0.1:4173/bassoon-barrage/',
-    )
+    if (offline) await standalone(p, 'Bassoon-Barrage.html')
+    else await p.goto(process.env.BASE_URL || 'http://127.0.0.1:4173/bassoon-barrage/')
     await p.waitForSelector('#stage[data-ready]')
     const shot = (name) =>
       p.screenshot({ path: 'test-results/' + name + (offline ? '-small' : '') + '.png' })
@@ -52,7 +54,7 @@ try {
     await p.close()
   }
   const reader = await b.newPage({ offline: true, viewport: { width: 390, height: 844 } })
-  await reader.goto(pathToFileURL('Bassoon-Guide.html').href)
+  await standalone(reader, 'Bassoon-Guide.html')
   assert.equal(await reader.locator('.book').count(), 8)
   await reader.locator('img').evaluateAll((images) => Promise.all(images.map((im) => im.decode())))
   assert.ok(await reader.evaluate(() => document.documentElement.scrollWidth <= innerWidth))

@@ -92,3 +92,25 @@ test('the orchestra wash tracks the sounding section and releases on exit', () =
   for (let i = 0; i < 160; i++) step(w, {})
   assert.equal(w.lights.fade, 0)
 })
+
+test('each instrument has a distinct bank and all 19 synthetic notes ship with the game', async () => {
+  const { banks, bankFor } = await import('../src/theatre/music.js')
+  const { stat } = await import('node:fs/promises')
+  const seen = new Set()
+  const files = new Set()
+  for (const [instrument, [prefix, ...anchors]] of Object.entries(banks)) {
+    assert.ok(!seen.has(prefix))
+    seen.add(prefix)
+    const voice = bankFor.indexOf(instrument)
+    assert.equal(byVoice[voice].instrument, instrument)
+    for (const m of anchors) {
+      const sample = root(voice, m)
+      assert.equal(sample.m, m)
+      assert.ok((await stat('public/' + sample.file)).size > 1000)
+      if (prefix.length === 2) files.add(sample.file)
+    }
+  }
+  assert.equal(seen.size, 19)
+  assert.equal(files.size, 19)
+  assert.ok(byVoice.every((s) => bankFor[s.voice] === s.instrument))
+})

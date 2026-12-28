@@ -14,7 +14,7 @@ const assets = [
   'dist/renderer.js',
 ]
 for (const name of readdirSync('public/snd')) {
-  if (/^[BTFOCHPUIDSYA]\d+\.mp3$/.test(name)) assets.push('snd/' + name)
+  if (/^(?:[BTFOCHPUIDSYA]|LC|SA|ST|SB|BT|EU)\d+\.mp3$/.test(name)) assets.push('snd/' + name)
 }
 for (const file of readdirSync('public/guide'))
   if (/^[a-z]+\.(jpg|png)$/.test(file)) assets.push('guide/' + file)

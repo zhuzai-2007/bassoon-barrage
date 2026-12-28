@@ -16,16 +16,15 @@ export const banks = {
   snare: ['S', 38],
   cymbal: ['Y', 49],
   triangle: ['A', 81],
+  // Isolated synthetic notes from scripts/synth-winds.py.
+  bassClarinet: ['LC', 43, 48, 53],
+  altoSax: ['SA', 55, 60, 65],
+  tenorSax: ['ST', 48, 53, 58],
+  baritoneSax: ['SB', 36, 41, 46],
+  bassTrombone: ['BT', 40, 45, 50],
+  euphonium: ['EU', 45, 50, 55, 59],
 }
-const doubles = {
-  bassClarinet: 'clarinet',
-  altoSax: 'clarinet',
-  tenorSax: 'horn',
-  baritoneSax: 'bassoon',
-  bassTrombone: 'trombone',
-  euphonium: 'trombone',
-}
-export const bankFor = byVoice.map((s) => doubles[s.instrument] || s.instrument)
+export const bankFor = byVoice.map((s) => s.instrument)
 export const titles = ['巴松', '长笛', '双簧管', '单簧管', '圆号', '小号', '长号', '大号']
 export const groups = ['独奏', '木管', '铜管', '全体']
 export const scale = [0, 2, 4, 5, 7, 9, 11]
@@ -233,7 +232,6 @@ export function perform(r, dt, pitch, visible = true, intensity = 1) {
 export function root(voice, pitch) {
   const [prefix, ...roots] = banks[bankFor[voice]]
   const m = roots.reduce((a, b) => (Math.abs(a - pitch) <= Math.abs(b - pitch) ? a : b))
-  if (Math.abs(m - pitch) > (byVoice[voice].name === 'bassClarinet' ? 18 : 6))
-    throw Error('超出采样音域')
+  if (Math.abs(m - pitch) > 6) throw Error('超出采样音域')
   return { file: './snd/' + prefix + m + '.mp3', m }
 }
