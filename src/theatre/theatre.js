@@ -32,6 +32,7 @@ const $ = (id) => document.getElementById(id),
   world = theatre(),
   keys = new Set(),
   held = []
+const controlsFor = (i) => world.woodKeys[i] || world.valves[i]
 let auditionOffset = 0
 let ctx,
   audio,
@@ -344,7 +345,7 @@ window.onkeydown = (e) => {
     keys.has('KeyI') &&
     !run &&
     !world.tuning &&
-    world.woodKeys[+section.value] &&
+    controlsFor(+section.value) &&
     (code === 'ArrowUp' || code === 'ArrowDown')
   ) {
     e.preventDefault()
@@ -615,13 +616,22 @@ function panel() {
   canvas.dataset.beat = String(run?.beat ?? '')
   if (!run) canvas.dataset.tempo = ''
   const audition = +section.value
-  const keyDisplay = !run && !world.tuning && keys.has('KeyI') && world.woodKeys[audition]
+  const keyDisplay =
+    !run && !world.tuning && !world.voyage && keys.has('KeyI') && controlsFor(audition)
   $('audition').textContent = keyDisplay
     ? '实音 ' + label(auditions.get(audition).pitch + auditionOffset) + ' · ↑↓ 半音'
     : 'I 试音 · * 合成音色'
   canvas.dataset.pads = keyDisplay
-    ? world.woodKeys[audition].map((n) => Math.round(n)).join('')
+    ? controlsFor(audition)
+        .map((n) => Math.round(n))
+        .join('')
     : ''
+  if (keyDisplay && world.valves[audition]) {
+    const fingers = Array.from(canvas.dataset.pads, (p, i) =>
+      p === '1' ? String(i + 1) : '',
+    ).filter(Boolean)
+    $('audition').textContent += ' · ' + (fingers.length ? '阀 ' + fingers.join('·') : '开放')
+  }
   canvas.dataset.pitch = String(world.voices[0]?.m || 0)
   canvas.dataset.voices = world.voices
     .map((n, i) => (n ? i : null))
@@ -831,7 +841,7 @@ function pulse() {
   const key = held.at(-1),
     voice = +section.value
   const demo = !run && !world.tuning && !world.voyage && keys.has('KeyI')
-  const pitch = auditions.get(voice).pitch + (world.woodKeys[voice] ? auditionOffset : 0)
+  const pitch = auditions.get(voice).pitch + (controlsFor(voice) ? auditionOffset : 0)
   const input = {
     x:
       +(keys.has('KeyD') || keys.has('ArrowRight')) -
@@ -909,7 +919,7 @@ function submitFrame() {
         !world.voyage &&
         world.z < 18 &&
         keys.has('KeyI') &&
-        world.woodKeys[+section.value]
+        controlsFor(+section.value)
           ? +section.value
           : null,
       bench: bench.open,

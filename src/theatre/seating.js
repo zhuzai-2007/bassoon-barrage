@@ -102,3 +102,25 @@ export function hornValves(m) {
   const open = openHorn.find((n) => n >= pitch)
   return hornDrop[open - pitch] ?? 0
 }
+
+// Concert pitches for a three-piston BBb tuba and Bb euphonium. As for
+// horn, the seventh partial is deliberately avoided. No trigger or fourth valve.
+const openLow = [34, 41, 46, 50, 53, 58, 60, 62, 65]
+export function valveMask(instrument, m) {
+  if (!m) return 0
+  if (instrument === 'horn') return hornValves(m)
+  if (instrument === 'trumpet') return trumpetValves(Math.round(m))
+  if (instrument !== 'tuba' && instrument !== 'euphonium') return 0
+  const pitch = Math.round(m) - (instrument === 'euphonium' ? 12 : 0)
+  return hornDrop[openLow.find((n) => n >= pitch) - pitch] ?? 0
+}
+export function newValves(s) {
+  return ['trumpet', 'horn', 'tuba', 'euphonium'].includes(s.instrument) ? [0, 0, 0] : null
+}
+export function strokeValves(keys, instrument, pitch, dt) {
+  const mask = valveMask(instrument, pitch)
+  for (let j = 0; j < 3; j++) {
+    const target = (mask >> j) & 1
+    keys[j] += Math.max(-dt * 19, Math.min(dt * 24, target - keys[j]))
+  }
+}

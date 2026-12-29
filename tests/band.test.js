@@ -1,6 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { byVoice, auditions, trumpetValves, hornValves } from '../src/theatre/seating.js'
+import {
+  byVoice,
+  auditions,
+  trumpetValves,
+  hornValves,
+  valveMask,
+  newValves,
+} from '../src/theatre/seating.js'
 import { rehearsal, choose, root } from '../src/theatre/music.js'
 import { tide } from '../src/theatre/band.js'
 import { step, theatre } from '../src/theatre/world.js'
@@ -113,4 +120,35 @@ test('each instrument has a distinct bank and all 19 synthetic notes ship with t
   assert.equal(seen.size, 19)
   assert.equal(files.size, 19)
   assert.ok(byVoice.every((s) => bankFor[s.voice] === s.instrument))
+})
+
+test('BBb tuba and Bb euphonium pistons select the correct partial through all playable registers', () => {
+  const drop = [0, 2, 1, 3, 3, 5, 4, 6]
+  const partials = [34, 41, 46, 50, 53, 58, 60, 62, 65]
+  for (let m = 28; m <= 53; m++) {
+    const fingering = valveMask('tuba', m)
+    assert.equal(fingering, valveMask('euphonium', m + 12))
+    assert.equal(fingering, valveMask('tuba', m - 0.35))
+    assert.ok(partials.includes(m + drop[fingering]))
+  }
+  assert.equal(valveMask('tuba', 34), 0)
+  assert.equal(valveMask('euphonium', 48), 5)
+  assert.equal(valveMask('trumpet', 59.84), 5)
+})
+test('valve travel takes several physics steps, then springs back without affecting other desks', () => {
+  const w = theatre()
+  for (const s of byVoice) {
+    if (!newValves(s)) continue
+    const m = { trumpet: 60, horn: 55, tuba: 29, euphonium: 48 }[s.instrument]
+    const input = { test: { voice: s.voice, m, id: 1 } }
+    const values = w.valves[s.voice]
+    step(w, input)
+    assert.ok(values[0] > 0 && values[0] < 1)
+    for (let j = 0; j < 6; j++) step(w, input)
+    assert.deepEqual(values, [1, 0, s.instrument === 'horn' ? 0 : 1])
+    step(w, {})
+    assert.ok(values[0] > 0 && values[0] < 1)
+    for (let j = 0; j < 8; j++) step(w, {})
+    assert.ok(w.valves.every((v) => !v || v.every((x) => x === 0)))
+  }
 })

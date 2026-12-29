@@ -21,7 +21,7 @@ import { listener, feedback, curtain } from './listeners.js'
 import { voiceFor } from './reeds.js'
 import { perform } from './music.js'
 const clamp = (n, a, b) => Math.max(a, Math.min(n, b))
-import { seats, byVoice } from './seating.js'
+import { seats, byVoice, newValves, strokeValves } from './seating.js'
 export { seats }
 export const solo = seats.find((s) => s.voice === 0),
   brass = seats.find((s) => s.voice === 6)
@@ -130,6 +130,7 @@ export function theatre() {
     applause: 0,
     voices: [],
     woodKeys: byVoice.map(newKeys),
+    valves: byVoice.map(newValves),
     lifts: Array(seats.length).fill(0),
     wait: Array(seats.length).fill(0),
     signatures: 0,
@@ -363,6 +364,7 @@ export function step(w, input, r = null) {
   answer(w, dt)
   for (let i = 1; i < seats.length; i++) {
     const n = w.voices[i]
+    if (w.valves[i]) strokeValves(w.valves[i], byVoice[i].instrument, n?.m ?? r?.prepare[i]?.m, dt)
     if (w.woodKeys[i]) keyMotion(w.woodKeys[i], byVoice[i].instrument, n?.m ?? r?.prepare[i]?.m, dt)
     const target = n?.slide ?? r?.prepare[i]?.slide
     if (i === 6) w.slides[i] = w.slide

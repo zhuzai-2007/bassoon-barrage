@@ -1,3 +1,4 @@
+import { uprightBows, brassFlare } from './brass.js'
 import { wings } from './wings.js'
 import { staticScene } from './visibility.js'
 import * as T from 'three'
@@ -8,6 +9,8 @@ const unit = new T.Vector3(0, 1, 0),
   o = new T.Object3D(),
   color = new T.Color()
 const shapes = {
+  bows: uprightBows(),
+  flare: brassFlare(),
   box: new T.BoxGeometry(),
   ball: new T.SphereGeometry(1, 9, 7),
   rod: new T.CylinderGeometry(1, 1, 1, 9),
@@ -15,6 +18,7 @@ const shapes = {
   bell: new T.CylinderGeometry(1, 0.25, 1, 14, 1, true),
   shade: new T.PlaneGeometry(),
 }
+const polished = new T.MeshPhongMaterial({ shininess: 62, specular: 0xffde99, side: T.DoubleSide })
 const cloth = new T.MeshPhongMaterial({ shininess: 14, side: T.DoubleSide }),
   shade = new T.MeshBasicMaterial({ map: halo, transparent: true, depthWrite: false })
 const simple = new T.MeshLambertMaterial({ side: T.DoubleSide })
@@ -29,7 +33,13 @@ export function batch(scene, software = false) {
     if (!m) {
       m = new T.InstancedMesh(
         software && k === 'ball' ? coarse : shapes[k],
-        k === 'shade' ? shade : software ? simple : cloth,
+        k === 'shade'
+          ? shade
+          : k === 'bows' || k === 'flare'
+            ? polished
+            : software
+              ? simple
+              : cloth,
         k === 'ball' ? 4800 : k === 'rod' || k === 'box' ? 2100 : 400,
       )
       m.frustumCulled = false

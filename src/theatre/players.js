@@ -3,7 +3,6 @@ import { Group, Vector3 } from 'three'
 import { bassoon } from '../../public/stage.js'
 import { palms, keywork } from './keywork.js'
 import { hosts } from './requests.js'
-import { hornValves, trumpetValves } from './seating.js'
 import { waveAt } from './dedications.js'
 import { startle } from './listeners.js'
 import { audience, seats } from './world.js'
@@ -311,7 +310,7 @@ export function cast(scene, software) {
         }
         const bell = (a, b, d, size, tilt = 0, col = gold) =>
           put(
-            'bell',
+            col === gold && !distant ? 'flare' : 'bell',
             col,
             ...at(...point(a, b, d)),
             size * scale,
@@ -320,6 +319,30 @@ export function cast(scene, software) {
             tilt,
             angle,
           )
+        // The player's right hand is on local -X. Piston 1 is closest to
+        // the mouthpiece on trumpet, and nearest the bell on these upright rigs.
+        function pistons(upright) {
+          for (let j = 0; j < 3; j++) {
+            const down = w.valves[voice][j]
+            const x = upright ? 0.06 - j * 0.077 : 0
+            const z = upright ? 0.315 : 0.25 + j * 0.072
+            const y = upright ? -0.275 : 0.024
+            const button = y + 0.09 - 0.053 * down
+            pipe(0xc78032, [x, y - 0.205, z], [x, y, z], 0.032)
+            pipe(silver, [x, y, z], [x, button, z], 0.013)
+            ball(paper, ...point(x, button, z), 0.032, 0.013, 0.032)
+            if (!distant) {
+              const tip = [x, button + 0.024, z]
+              const knuckle = [x - (upright ? 0.033 : 0.082), y + 0.122, z - (upright ? 0.065 : 0)]
+              pipe(c, upright ? [-0.086, -0.13, 0.2] : [-0.1, 0.119, 0.32], knuckle, 0.022)
+              pipe(c, knuckle, tip, 0.019)
+              ball(c, ...point(...tip), 0.021, 0.021, 0.021)
+              const end = upright ? [x, y - 0.35 - 0.03 * j, z] : [x + 0.08, y - 0.15, z]
+              pipe(gold, [x, y - 0.13, z], end, 0.016)
+              pipe(gold, end, [x + 0.03, y - 0.17, z - 0.032], 0.014)
+            }
+          }
+        }
         if (name === 'bassoon') {
           desk.visible = true
           desk.position.set(x, y, z)
@@ -448,18 +471,16 @@ export function cast(scene, software) {
           grip([0, -0.055, 0.32 + extension], [0, -0.045, 0.14])
         } else if (name === 'trumpet') {
           const l = 0.62
-          pipe(gold, [0, 0, 0], [0, 0, l], 0.028)
-          pipe(gold, [0, -0.137, 0.13], [0, -0.137, l], 0.027)
-          pipe(gold, [0, -0.137, 0.13], [0, 0, 0.13], 0.022)
-          for (let j = 0; j < 3; j++)
-            pipe(
-              silver,
-              [0, 0.06 - ((trumpetValves(w.voices[voice]?.m) >> j) & 1) * 0.04, 0.25 + j * 0.063],
-              [0, -0.17, 0.25 + j * 0.063],
-              0.023,
-            )
-          bell(0, 0, l, 0.151, Math.PI / 2)
-          grip([0, 0.03, 0.32], [0, -0.13, 0.25])
+          pipe(silver, [0, 0, 0], [0, 0, 0.085], 0.027)
+          pipe(gold, [0, 0, 0.085], [0, 0, 0.485], 0.018)
+          pipe(gold, [0, 0, 0.485], [0, -0.117, 0.485], 0.02)
+          pipe(gold, [0, -0.117, 0.485], [0, -0.117, 0.11], 0.022)
+          pipe(gold, [0, -0.117, 0.11], [0.068, -0.025, 0.11], 0.023)
+          pipe(gold, [0.068, -0.025, 0.11], [0.068, -0.025, l - 0.105], 0.03)
+          ball(0x643618, ...point(0.068, -0.025, l - 0.102), 0.034, 0.034, 0.006)
+          pistons(false)
+          bell(0.068, -0.025, l, 0.151, Math.PI / 2)
+          grip([-0.1, 0.119, 0.32], [0.065, -0.13, 0.25])
         } else if (name === 'horn') {
           const brass = 0xca8235,
             highlights = 0xffdb83
@@ -480,12 +501,12 @@ export function cast(scene, software) {
               angle,
             )
           }
-          const valves = hornValves(w.voices[voice]?.m)
+          const valves = w.valves[voice]
           for (let j = 0; j < 3; j++) {
             const p = [0.098 - j * 0.069, -0.29 - j * 0.048, 0.242]
             ball(brass, ...point(...p), 0.055, 0.055, 0.043)
             ball(highlights, ...point(p[0], p[1], 0.285), 0.031, 0.031, 0.013)
-            const lift = (valves >> j) & 1
+            const lift = valves[j]
             const lever = [p[0] + 0.058, p[1] + 0.107 - lift * 0.028, 0.26]
             pipe(silver, p, lever, 0.012)
             ball(silver, ...point(...lever), 0.043, 0.015, 0.023)
@@ -497,7 +518,7 @@ export function cast(scene, software) {
           pipe(gold, [-0.27, -0.37, 0.19], [-0.29, -0.46, 0.135], 0.04)
           const flare = at(...point(-0.402, -0.505, 0.039))
           put(
-            'bell',
+            distant ? 'bell' : 'flare',
             gold,
             ...flare,
             0.22 * scale,
@@ -517,24 +538,29 @@ export function cast(scene, software) {
             0.29,
             angle - 2.29,
           )
-          grip([0.167, -0.225, 0.165], [-0.476, -0.54, -0.038])
+          grip([-0.476, -0.54, -0.038], [0.167, -0.225, 0.165])
         } else {
-          const size = name === 'tuba' ? 0.405 : 0.311
-          pipe(gold, [0, 0, 0], [-0.18, -0.21, 0.08], 0.028)
-          for (let k = 0; k < 3; k++)
-            put(
-              'ring',
-              gold,
-              ...at(...point(0, -0.44, 0.15 + k * 0.043)),
-              scale * (size - k * 0.055),
-              scale * (size - k * 0.055),
-              scale * 0.41,
-              0,
-              angle,
-            )
-          pipe(gold, [size, -0.46, 0.15], [size, 0.01, 0.15], 0.051)
-          bell(size, 0.07, 0.15, size * 0.61)
-          grip([0.21, -0.37, 0.18], [-0.18, -0.24, 0.115])
+          const size = name === 'tuba' ? 0.39 : 0.307
+          const height = size * 1.22
+          const top = -0.44 + 0.62 * height
+          pipe(silver, [0, 0, 0], [0, 0, 0.081], 0.028)
+          pipe(gold, [0, 0, 0.081], [-0.205, -0.055, 0.156], 0.023)
+          pipe(gold, [-0.205, -0.055, 0.156], [-0.205, -0.34, 0.315], 0.023)
+          pipe(gold, [-0.205, -0.34, 0.315], [0.085, -0.34, 0.315], 0.023)
+          put(
+            'bows',
+            gold,
+            ...at(...point(0, -0.44, 0.15)),
+            scale * size,
+            scale * height,
+            scale * size,
+            0,
+            angle,
+          )
+          ball(0x653420, ...point(size, top + 0.008, 0.15), size * 0.14, 0.01, size * 0.14)
+          bell(size, top + size * 0.46, 0.15, size * 0.633)
+          pistons(true)
+          grip([-0.086, -0.13, 0.2], [size - 0.045, -0.41, 0.18])
         }
       }
       for (let j = 0; j < 2; j++) {
