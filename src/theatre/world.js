@@ -21,7 +21,7 @@ import { listener, feedback, curtain, notice } from './listeners.js'
 import { voiceFor } from './reeds.js'
 import { perform } from './music.js'
 const clamp = (n, a, b) => Math.max(a, Math.min(n, b))
-import { seats, byVoice, newValves, strokeValves } from './seating.js'
+import { seats, byVoice, newValves, strokeValves, stageHeight } from './seating.js'
 export { seats }
 export const solo = seats.find((s) => s.voice === 0),
   brass = seats.find((s) => s.voice === 6)
@@ -36,7 +36,8 @@ export const audience = Array.from({ length: 96 }, (_, i) => ({
   y: Math.floor(i / 16) * 0.17,
   z: 9 + Math.floor(i / 16) * 0.95,
 }))
-export const floor = (z) => clamp(Math.floor((z - 8.525) / 0.95), 0, 5) * 0.17
+export const floor = (z, x = 0) =>
+  z < 0 ? stageHeight(x, z) : clamp(Math.floor((z - 8.525) / 0.95), 0, 5) * 0.17
 const walls = [
   [-12, -1.75, 17.8, 18.2],
   [1.75, 12, 17.8, 18.2],
@@ -256,11 +257,11 @@ export function step(w, input, r = null) {
     if (w.walk) w.stride += dt * 9.6
     if (Math.hypot(w.x - solo.x, w.z - solo.z) > 1) w.home = false
     if (!w.sit && w.sharing && Math.hypot(w.x - stool.x, w.z - stool.z) > 0.47) w.sharing = false
-    if (!w.gallery) w.y = approach(w.y, floor(w.z), 1.4)
+    if (!w.gallery) w.y = approach(w.y, floor(w.z, w.x), 1.4)
   }
   if (w.elevator) travelLift(w, dt)
   else if (w.gallery) w.y = deckHeight
-  else w.y = approach(w.y, floor(w.z) - (w.sharing ? stool.drop * (1 - w.stand) : 0), 0.8)
+  else w.y = approach(w.y, floor(w.z, w.x) - (w.sharing ? stool.drop * (1 - w.stand) : 0), 0.8)
   if (w.elevator || (w.gallery && !w.walk)) faceStage(w, dt)
   sail(w, dt)
   w.tuck = approach(w.tuck, (w.partner && w.sharing) || w.time < w.careful ? 1 : 0, 4)

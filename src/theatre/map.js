@@ -1,3 +1,4 @@
+import { risers, back } from './seating.js'
 import { stations } from './tuning.js'
 import { seats, audience, solo, brass, stool } from './world.js'
 export function drawMap(canvas, w) {
@@ -29,6 +30,9 @@ export function drawMap(canvas, w) {
   }
   rect(-12, -14, 24, 32, '#53313c')
   rect(-12, -7, 24, 14.5, '#704436')
+  risers.forEach(({ half, front }, i) =>
+    rect(-half, back, half * 2, front - back, i ? '#b47748' : '#915740'),
+  )
   rect(-9.6, -7.5, 19.2, 0.5, '#271d29')
   rect(-8.6, -12.15, 3.2, 0.9, gold)
   rect(4.7, -14, 4.7, 0.8, '#34232d')

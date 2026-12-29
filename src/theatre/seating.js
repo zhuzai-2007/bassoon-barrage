@@ -29,6 +29,17 @@ const rows = [
 
 const principals = ['bassoon', 'flute', 'oboe', 'clarinet', 'horn', 'trumpet', 'trombone', 'tuba']
 const drums = ['bassDrum', 'snare', 'cymbal', 'triangle']
+// The two rear decks share a back edge. Leave a full aisle to either lift.
+export const risers = [
+  { front: -2.2, half: 6.16 },
+  { front: -4.36, half: 4.32 },
+]
+export const rise = 0.21
+export const back = -6.94
+export function stageHeight(x, z) {
+  if (z < back || z > risers[0].front || Math.abs(x) > risers[0].half) return 0
+  return z <= risers[1].front && Math.abs(x) <= risers[1].half ? 2 * rise : rise
+}
 const counts = new Map()
 let next = principals.length
 export const seats = rows.flatMap((row, j) =>
@@ -40,9 +51,12 @@ export const seats = rows.flatMap((row, j) =>
       const first = principals.indexOf(name)
       const voice = !part && first >= 0 ? first : next++
       const instrument = name === 'percussion' ? drums[part] : name
+      const x = (i - (a.length - 1) / 2) * 1.45,
+        z = [3.2, 1.1, -1.1, -3.3, -5.5][j]
       return {
-        x: (i - (a.length - 1) / 2) * 1.45,
-        z: [3.2, 1.1, -1.1, -3.3, -5.5][j],
+        x,
+        z,
+        y: stageHeight(x, z),
         name,
         voice,
         part,

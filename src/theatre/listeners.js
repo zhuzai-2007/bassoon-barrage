@@ -166,8 +166,8 @@ export function notice(w, chairs, desks, dt) {
     const target = lead ? w : musician ? desks[voice] : null
     const y = lead
       ? w.y + 1.64 + 0.46 * w.stand
-      : musician && desks[voice].section === 4
-        ? 1.93
+      : musician
+        ? desks[voice].y + (desks[voice].section === 4 ? 1.93 : 1.68)
         : 1.68
     const ease = (old, value) =>
       Math.abs(value - old) < 0.001 ? value : old + (value - old) * dt * (5.1 + a.kind * 0.65)

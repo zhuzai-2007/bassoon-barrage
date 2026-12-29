@@ -1,3 +1,4 @@
+import { risers, rise, back } from './seating.js'
 import { uprightBows, brassFlare } from './brass.js'
 import { wings } from './wings.js'
 import { staticScene } from './visibility.js'
@@ -272,14 +273,29 @@ export function hall(scene, software) {
         [stool.x - 0.13 * d, top, stool.z + 0.15 * k],
         0.026,
       )
+  risers.forEach(({ half, front }, tier) => {
+    const y = (tier + 1) * rise,
+      z = (front + back) / 2
+    box(0x522c26, 0, y - rise / 2, z, 2 * half, rise, front - back)
+    for (let i = 0; i < 12; i++) {
+      const x = half * ((i + 0.5) / 6 - 1)
+      box(i % 2 ? 0x9d573b : 0xb57246, x, y - 0.019, z, half / 6 - 0.006, 0.0385, front - back)
+      box(0xcd9049, x, y - 0.105, front + 0.002, half / 6 - 0.03, 0.012, 0.007)
+    }
+    box(gold, 0, y - 0.035, front + 0.007, 2 * half, 0.013, 0.013)
+    for (const d of [-1, 1]) {
+      box(gold, d * half, y - 0.035, z, 0.013, 0.013, front - back)
+      box(paper, d * (half - 0.19), y - 0.107, front + 0.01, 0.22, 0.042, 0.012)
+    }
+  })
   for (const seat of seats) {
-    const { x, z, name } = seat
-    shadow(x, 0, z, 1.85, 1.8)
+    const { x, y, z, name } = seat
+    shadow(x, y, z, 1.85, 1.8)
     if (name === 'percussion') continue
-    box(oak, x, 0.49, z, 0.55, 0.11, 0.53)
-    ball(velvet, x, 0.91, z - 0.24, 0.27, 0.34, 0.075)
+    box(oak, x, y + 0.49, z, 0.55, 0.11, 0.53)
+    ball(velvet, x, y + 0.91, z - 0.24, 0.27, 0.34, 0.075)
     for (const d of [-1, 1])
-      for (const k of [-1, 1]) box(oak, x + d * 0.2, 0.24, z + k * 0.19, 0.05, 0.48, 0.05)
+      for (const k of [-1, 1]) box(oak, x + d * 0.2, y + 0.24, z + k * 0.19, 0.05, 0.48, 0.05)
   }
   end()
   return freeze()
@@ -290,9 +306,9 @@ export function stands(scene, software) {
   for (const seat of seats) {
     if (seat.name === 'percussion') continue
     const z = seat.z
-    put('rod', ink, deskX(seat), 0.54, z + 0.66, 0.022, 1.08, 0.022)
-    box(ink, deskX(seat), 1.12, z + 0.66, 0.59, 0.38, 0.04, -0.25)
-    box(paper, deskX(seat), 1.13, z + 0.63, 0.52, 0.32, 0.012, -0.25)
+    put('rod', ink, deskX(seat), seat.y + 0.54, z + 0.66, 0.022, 1.08, 0.022)
+    box(ink, deskX(seat), seat.y + 1.12, z + 0.66, 0.59, 0.38, 0.04, -0.25)
+    box(paper, deskX(seat), seat.y + 1.13, z + 0.63, 0.52, 0.32, 0.012, -0.25)
   }
   return freeze()
 }

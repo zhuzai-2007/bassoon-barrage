@@ -45,6 +45,7 @@ export function ear(w) {
   const gaze = w.scope ? w.people[w.listen].gaze : null
   return {
     x: seat.x,
+    floor: seat.y,
     y: seat.y + 2.28 + 0.32 * w.people[w.listen].rise,
     z: seat.z + 0.02,
     gaze,

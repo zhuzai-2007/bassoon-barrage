@@ -13,7 +13,7 @@ const levels = new WeakMap()
 function account(p) {
   const gain = new Float64Array(byVoice.length)
   for (const s of byVoice) {
-    gain[s.voice] = attenuation((p.x - s.x) ** 2 + (p.z - s.z) ** 2, true) ** 2
+    gain[s.voice] = attenuation((p.x - s.x) ** 2 + (p.z - s.z) ** 2 + (p.y - s.y) ** 2, true) ** 2
   }
   return { gain, energy: new Float64Array(byVoice.length) }
 }

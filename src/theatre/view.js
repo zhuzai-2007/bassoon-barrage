@@ -127,7 +127,10 @@ export function renderer(canvas, backend = 'auto') {
     const support = (x, z) =>
       w.voyage || w.gallery || w.elevator
         ? 0
-        : floor(w.z - x * Math.sin(w.yaw) + z * Math.cos(w.yaw)) - w.y
+        : floor(
+            w.z - x * Math.sin(w.yaw) + z * Math.cos(w.yaw),
+            w.x + x * Math.cos(w.yaw) + z * Math.sin(w.yaw),
+          ) - w.y
     for (let j = 0; j < 2; j++) {
       const grip = new V(...palms[j])
         .applyQuaternion(instrument.quaternion)
@@ -309,7 +312,7 @@ export function renderer(canvas, backend = 'auto') {
       camera.lookAt(0, 2.08, 6.2)
     } else if (shot === 3) {
       camera.position.set(0.08, 4.45, -1.84)
-      camera.lookAt(0, 1.67, -5.4)
+      camera.lookAt(0, 2.09, -5.4)
     } else if (shot === 4) {
       camera.position.set(3.6, 3.28, 5.21)
       camera.lookAt(0.46, 1.35, 10.26)
@@ -325,11 +328,15 @@ export function renderer(canvas, backend = 'auto') {
       camera.lookAt(-0.97, 1.41, 3.77)
     }
     if (audition != null && !host && !bench) {
-      const { x, z, name } = byVoice[audition]
+      const { x, y: base, z, name } = byVoice[audition]
       const a = Math.atan2(-x, 6.2 - z)
       const flute = name === 'flute' || name === 'piccolo'
       const place = (u, y, v) =>
-        new V(x + u * Math.cos(a) + v * Math.sin(a), y, z + v * Math.cos(a) - u * Math.sin(a))
+        new V(
+          x + u * Math.cos(a) + v * Math.sin(a),
+          base + y,
+          z + v * Math.cos(a) - u * Math.sin(a),
+        )
       camera.position.copy(place(flute ? 0.69 : -0.84, 2.12, 1.85))
       camera.lookAt(place(flute ? -0.33 : 0.02, flute ? 1.52 : 1.34, 0.42))
     }

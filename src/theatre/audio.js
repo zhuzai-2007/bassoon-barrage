@@ -121,16 +121,7 @@ export function mix(audio, world, run, yaw) {
     audio.play(
       i,
       world.voices[i],
-      gain *
-        attenuation(
-          d * d +
-            (world.gallery || world.elevator
-              ? (i === 0 && seat) || (i !== 0 && !seat)
-                ? world.y ** 2
-                : 0
-              : 0),
-          seat,
-        ),
+      gain * attenuation(d * d + (s.y - (seat ? seat.floor : world.y)) ** 2, seat),
       (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / (d || 1),
       blocked(listener, s),
     )
