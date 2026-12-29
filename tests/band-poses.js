@@ -28,7 +28,7 @@ try {
   })
   await page.addScriptTag({ content: b.outputFiles[0].text })
   const w = theatre(),
-    r = rehearsal(repertoire.at(-1))
+    r = rehearsal(repertoire.find((s) => s.band))
   while (r.beat < 62.08) {
     const n = r.score.notes.find((n) => !n.voice && n.at <= r.beat && r.beat < n.end)
     step(w, { pitch: n?.m, id: n?.at }, r)

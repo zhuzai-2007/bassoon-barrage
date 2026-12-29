@@ -1,3 +1,4 @@
+import { scherzo } from './scherzo.js'
 import { plans } from './desks.js'
 import { byVoice } from './seating.js'
 import { tide, arrange } from './band.js'
@@ -85,6 +86,7 @@ export const repertoire = [
     ),
   })),
   tide,
+  scherzo,
 ]
 for (const score of repertoire) markSlides(score)
 export function markSlides(score) {
@@ -138,6 +140,11 @@ export function nocturne(notes) {
   markSlides(score)
   return score
 }
+export function indexBars(score) {
+  return Array.from({ length: Math.ceil(score.beats / 4) }, (_, i) =>
+    score.notes.filter((n) => n.at < 4 * i + 4.6 && n.end > 4 * i),
+  )
+}
 export function rehearsal(score, lineups = plans()) {
   return {
     score,
@@ -145,9 +152,7 @@ export function rehearsal(score, lineups = plans()) {
     plan: 0,
     nextPlan: 0,
     drumSounded: false,
-    barsOfMusic: Array.from({ length: Math.ceil(score.beats / 4) }, (_, i) =>
-      score.notes.filter((n) => n.at < 4 * i + 4.6 && n.end > 4 * i),
-    ),
+    barsOfMusic: indexBars(score),
     beat: -4,
     tempo: score.bpm,
     bar: -1,

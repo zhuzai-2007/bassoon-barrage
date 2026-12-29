@@ -81,3 +81,29 @@ test('late exchanges respect the pickup, the last bar and interactive cues', () 
   assert.match(exchange(w, late), /再见/)
   assert.equal(exchange(w, rehearsal(repertoire[0])), undefined)
 })
+test('the original scherzo earns one playable encore and two actual percussion desks, even on a last-minute exchange', () => {
+  const score = repertoire.find((s) => s.scherzo)
+  for (const start of [0, 40, null]) {
+    const r = rehearsal(score),
+      w = seat()
+    const hits = []
+    let requested = false
+    while (r.beat < r.score.beats) {
+      if (w.careful - w.time < 1) interact(w)
+      if (start !== null && !requested && r.beat >= start - 2) {
+        exchange(w, r)
+        requested = true
+      }
+      const note = r.score.notes.find((n) => !n.voice && n.at <= r.beat && n.end > r.beat)
+      step(w, { pitch: note?.m, id: note?.at }, r)
+      for (const v of w.voices) {
+        if (v && v.voice > 6 && hits.at(-1) !== v.at) hits.push(v.at)
+      }
+    }
+    assert.equal(w.partner, start !== null)
+    assert.equal(r.score.beats, start === null ? 48 : 56)
+    assert.deepEqual(hits, start === null ? [] : [52, 53, 55])
+    assert.equal(score.beats, 48)
+    assert.ok(score.notes.every((n) => n.voice === 0 || n.voice === 6))
+  }
+})

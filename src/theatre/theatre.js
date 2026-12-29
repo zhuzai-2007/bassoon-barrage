@@ -15,7 +15,7 @@ import { hosts, nearby, restoreTickets, talk } from './requests.js'
 import { auditions, byVoice } from './seating.js'
 import { drawMap } from './map.js'
 import { atBench, restore, reeds } from './reeds.js'
-import { solo, dt, theatre, step, interact, blocked, atStool } from './world.js'
+import { solo, dt, theatre, step, interact, blocked, atStool, stool } from './world.js'
 import {
   nocturne,
   groups,
@@ -468,6 +468,7 @@ function finish() {
     (world.signatures > run.startSigns
       ? ' · 收到 ' + (world.signatures - run.startSigns) + ' 张节目单'
       : '') +
+    (score.coda && run.beat >= score.beats ? ' · 加演「后排的谢礼」' : '') +
     (run.duets
       ? ' · 换谱 ' +
         run.duets +
@@ -723,7 +724,9 @@ function panel() {
       ? (beat < t.start
           ? '第 ' + (t.start / 4 + 1) + ' 小节换谱'
           : '交换中 · ' + Math.ceil(t.end - beat) + ' 拍后换回') + '　·　吹准八成，约定收肘'
-      : '合排凳 G 交换两小节　·　F 收肘　·　⇧ 高八度'
+      : score.coda && beat >= score.coda - 4
+        ? '加演 · 小鼓答两拍，第三拍齐奏，最后一拍留给三角铁'
+        : '合排凳 G 交换两小节　·　F 收肘　·　⇧ 高八度'
   }
   const written = score.interactive && notation
   $('readPart').hidden = !score.interactive
@@ -995,7 +998,8 @@ const stageReady = prepareStage().catch((e) => {
   fail('无法进入剧院 · ' + e.message)
   return false
 })
-for (const id of ['start', 'openBand', 'openTour', 'openPier']) $(id).onclick = () => enter(id)
+for (const id of ['start', 'openBand', 'openTour', 'openPier', 'openDuet'])
+  $(id).onclick = () => enter(id)
 async function enter(id) {
   if (!opening || paused) return
   opening = false
@@ -1027,6 +1031,21 @@ async function enter(id) {
     canvas.focus()
     if (id === 'openPier') {
       Object.assign(world, { x: 2, y: 0.85, z: 34.85, stand: 1, home: false })
+    }
+    if (id === 'openDuet') {
+      Object.assign(world, {
+        x: stool.x,
+        y: -stool.drop,
+        z: stool.z,
+        home: false,
+        sit: true,
+        sharing: true,
+        yaw: -1.22,
+        message: '「咱俩共用一个谱架。右肘？那是我的第二根指挥棒。」',
+        until: 4,
+      })
+      options.selectedIndex = repertoire.findIndex((s) => 'scherzo' in s)
+      $('rehearsal').click()
     }
     if (id === 'openTour') $('tour').click()
     if (id === 'openBand') {

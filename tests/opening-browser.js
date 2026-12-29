@@ -7,7 +7,7 @@ const browser = await chromium.launch({
 })
 try {
   await mkdir('test-results', { recursive: true })
-  for (const mode of ['Band', 'Tour', 'Pier']) {
+  for (const mode of ['Band', 'Tour', 'Pier', 'Duet']) {
     const p = await browser.newPage({
       viewport: { width: 1280, height: 800 },
       reducedMotion: mode === 'Tour' ? 'reduce' : 'no-preference',
@@ -30,7 +30,13 @@ try {
     await p.waitForSelector('#intro', { state: 'hidden', timeout: 8000 })
     await p.waitForFunction(() => +document.querySelector('canvas').dataset.frames >= 3)
     if (mode === 'Tour') assert.ok(await p.isVisible('#soundcheck'))
-    else if (mode === 'Pier') {
+    else if (mode === 'Duet') {
+      assert.match(await p.locator('#programme option:checked').textContent(), /右肘休止符/)
+      assert.equal(await p.locator('#stage').getAttribute('data-seat'), 'duet')
+      await p.keyboard.press('g')
+      await p.waitForFunction(() => document.querySelector('#help').textContent.includes('换谱'))
+      await p.screenshot({ path: 'test-results/scherzo.png' })
+    } else if (mode === 'Pier') {
       assert.match(await p.textContent('#place'), /栈桥/)
       await p.keyboard.press('f')
       await p.waitForFunction(() =>
