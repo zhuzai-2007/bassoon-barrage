@@ -1,3 +1,5 @@
+import { glowPoints } from './return.js'
+const centres = new Float32Array(96 * 4)
 import { byVoice } from './seating.js'
 
 // Lamps follow sounding positions, including changes of section and moving soloist.
@@ -34,7 +36,9 @@ export function cueLights(w, run, dt) {
 // after restoring the static buffer so even an unmoving stage can crossfade.
 export function lightPixels(target, width, height, camera, focal, w) {
   const l = w?.lights
-  if (!l?.fade) return
+  if (!l) return
+  const night = glowPoints(w, centres)
+  if (!l.fade && !night) return
   const { pixels, depth } = target,
     e = camera.matrixWorld.elements
   const dx = e[0] / focal,
@@ -82,19 +86,50 @@ export function lightPixels(target, width, height, camera, focal, w) {
           u = z + 4.5 - 3.4 * Math.round((z + 4.5) / 3.4)
         amber = (l.fade * 2.1) / (1 + 5 * u * u + 1.5 * h * h)
       }
+      let lamp = 0
+      if (night && z > 8.25 && z < 14.1 && Math.abs(x) < 7) {
+        const col = Math.max(
+          0,
+          Math.min(15, Math.round((x + 0.196 - (x < -0.19 ? -0.5 : 0.5)) / 0.75 + 7.5)),
+        )
+        const row = Math.max(0, Math.min(5, Math.round((z - 8.744) / 0.95)))
+        const k = 4 * (row * 16 + col)
+        const dist =
+          (x - centres[k]) ** 2 + (e[13] + ry * d - centres[k + 1]) ** 2 + (z - centres[k + 2]) ** 2
+        lamp = (night * centres[k + 3] * 2.52) / (1 + 26 * dist)
+      }
       const c = pixels[p]
       pixels[p] =
         0xff000000 |
-        Math.min(255, (c & 255) * (1 + red + warm + fill + amber) + amber * 10) |
+        Math.min(
+          255,
+          (c & 255) * (1 + red + warm + fill + amber - night * 0.7 + lamp) + amber * 10,
+        ) |
         (Math.min(
           255,
-          ((c >> 8) & 255) * (1 + green + 0.89 * warm + 0.94 * fill + amber * 0.77 + cool * 0.54) +
+          ((c >> 8) & 255) *
+            (1 +
+              green -
+              night * 0.65 +
+              lamp +
+              0.89 * warm +
+              0.94 * fill +
+              amber * 0.77 +
+              cool * 0.54) +
             10 * cool,
         ) <<
           8) |
         (Math.min(
           255,
-          ((c >> 16) & 255) * (1 + blue + 0.44 * warm + 0.46 * fill + amber * 0.19 + cool * 0.6) +
+          ((c >> 16) & 255) *
+            (1 +
+              blue -
+              night * 0.41 +
+              lamp +
+              0.44 * warm +
+              0.46 * fill +
+              amber * 0.19 +
+              cool * 0.6) +
             18 * cool,
         ) <<
           16)
@@ -107,8 +142,12 @@ export function lightPixels(target, width, height, camera, focal, w) {
 export function stageShader() {
   const focus = { value: [0, 0, 0, 0] },
     cast = { value: [0, 0, 0] }
+  const lights = { value: new Float32Array(384) },
+    night = { value: 0 }
   const materials = new WeakSet()
   function install(shader) {
+    shader.uniforms.uLamps = lights
+    shader.uniforms.uNight = night
     shader.uniforms.uFocus = focus
     shader.uniforms.uCast = cast
     shader.vertexShader =
@@ -121,7 +160,7 @@ export function stageShader() {
     `,
       )
     shader.fragmentShader =
-      'varying vec3 vStage; uniform vec4 uFocus; uniform vec3 uCast;\n' +
+      'varying vec3 vStage; uniform vec4 uFocus; uniform vec3 uCast; uniform vec4 uLamps[96]; uniform float uNight;\n' +
       shader.fragmentShader.replace(
         '#include <fog_fragment>',
         `
@@ -141,10 +180,22 @@ export function stageShader() {
       }
       gl_FragColor.rgb*=1.+uFocus.z*(vec3(-.49,-.46,-.21)+warm*vec3(1.,.89,.44)+fill*vec3(1.,.94,.46)+amber*vec3(1.,.77,.19)+cool*vec3(0.,.54,.6));
       gl_FragColor.rgb+=uFocus.z*vec3(10.*amber,10.*cool,18.*cool)/255.;
+      if(uNight>0.){
+        float glow=0.;
+        if(vStage.z>8.25 && vStage.z<14.1 && abs(vStage.x)<7.){
+          int col=int(clamp(floor((vStage.x+.196-(vStage.x<-.19?-.5:.5))/.75+8.),0.,15.));
+          int row=int(clamp(floor((vStage.z-8.744)/.95+.5),0.,5.));
+          vec4 lamp=uLamps[row*16+col];
+          vec3 delta=vStage-lamp.xyz;
+          glow=lamp.w*2.52/(1.+26.*dot(delta,delta));
+        }
+        gl_FragColor.rgb*=1.+uNight*(glow-vec3(.7,.65,.41));
+      }
     `,
       )
   }
   return (scene, w) => {
+    night.value = glowPoints(w, lights.value)
     const l = w.lights
     focus.value = [w.x, w.z, l.fade, l.lead]
     cast.value = [l.x, l.z, l.answer]

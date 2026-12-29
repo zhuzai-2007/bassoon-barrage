@@ -174,6 +174,7 @@ export function rehearsal(score, lineups = plans()) {
     locked: false,
     answered: false,
     entries: 0,
+    signals: 0,
     drumEntries: 0,
     drums: false,
     trade: null,

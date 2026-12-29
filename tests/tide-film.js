@@ -6,7 +6,8 @@ import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-const voyage = !!process.env.VOYAGE
+const voyage = !!process.env.VOYAGE,
+  finale = !voyage && !!process.env.FINALE
 const browser = await chromium.launch({ executablePath: process.env.CHROME })
 const dir = await mkdtemp(join(tmpdir(), 'tide-film-'))
 try {
@@ -24,18 +25,29 @@ try {
       contents: `
  import {sampler,mix} from './src/theatre/audio.js'
  import {soundscape} from './src/theatre/soundscape.js'
- import {rehearsal} from './src/theatre/music.js'
- import {tide} from './src/theatre/band.js'
+ import {closingTheme,sendLights} from './src/theatre/return.js'
+ import {rehearsal,nocturne} from './src/theatre/music.js'
+ import {tide as concert} from './src/theatre/band.js'
  import {step,theatre} from './src/theatre/world.js'
  import {renderer} from './src/theatre/view.js'
  import {embark} from './src/theatre/voyage.js'
- window.capture=async(voyage)=>{
+ window.capture=async({voyage,finale})=>{
+ const tide=finale?nocturne([48,55,52,57,53,50,59]):concert
+ let rewarded=false
  const rate=46080,ticks=1740,ctx=new OfflineAudioContext(2,ticks*384,rate)
  const canvas=document.createElement('canvas'),draw=renderer(canvas,'cpu')
  const audio=await sampler(ctx),room=soundscape(ctx),r=rehearsal(tide),w=theatre()
  const calls=tide.notes.filter(n=>!n.voice)
  function advance(){
- if(r.beat>=tide.beats){step(w,{});return}
+ if(r.beat>=tide.beats){
+   if(finale&&!rewarded){
+    const notes=closingTheme(r)
+    if(!notes)throw Error('missing signal')
+    sendLights(w,notes)
+    rewarded=true
+   }
+   step(w,{});return
+ }
  const n=calls.find(n=>n.at<=r.beat&&r.beat<n.end)
  const dynamic=r.beat<52?0:r.beat<60?1:2
  step(w,{pitch:n?.m,id:n?.at,breath:true,dynamic},r)
@@ -43,7 +55,7 @@ try {
  if(voyage){
  Object.assign(w,{x:2,y:.85,z:34.9,stand:1})
  if(!embark(w))throw Error('could not board')
- }else while(r.beat<48)advance()
+ }else while(r.beat<(finale?60:48))advance()
  const phrase=[48,55,52,57,53,50,59,null,60,null,55,57,52,50,48]
  function playDeck(tick){
  const i=Math.floor((tick-240)/92)
@@ -55,11 +67,11 @@ try {
  await pause
  if(voyage)playDeck(tick)
  else advance()
- mix(audio,w,voyage?null:r,.49)
+ mix(audio,w,voyage||rewarded?null:r,.49)
  room.update(w,.49,voyage?!!w.voices[0]:r.beat<tide.beats)
  if(tick%5===0){
  const curtain=w.applause?w.time-w.applause+3.4:0
- const shot=voyage?0:r.beat<50.15?5:r.beat<53?2:r.beat<56?3:r.beat<60?0:r.beat<64?1:curtain<1?4:6
+ const shot=voyage?0:finale?(r.beat<62?5:r.beat<64?1:tick<580?2:4):r.beat<50.15?5:r.beat<53?2:r.beat<56?3:r.beat<60?0:r.beat<64?1:curtain<1?4:6
  if(shot===6)w.listen=27
  draw({w,shot,yaw:.49,elevation:.38,zoom:7.3,size:[848,480,1]})
  await window.writeFrame(canvas.toDataURL('image/jpeg',.96))
@@ -81,7 +93,7 @@ try {
     write: false,
   })
   await p.addScriptTag({ content: bundle.outputFiles[0].text })
-  const { b64, peak, count, claps } = await p.evaluate((v) => window.capture(v), voyage)
+  const { b64, peak, count, claps } = await p.evaluate((v) => window.capture(v), { voyage, finale })
   console.log({ frames, peak, count, claps })
   assert.equal(frames, 348)
   assert.equal(count, voyage ? 127 : 16)
@@ -122,7 +134,11 @@ try {
       '-movflags',
       '+faststart',
       '-y',
-      voyage ? 'test-results/Voyage.mp4' : 'test-results/Tide.mp4',
+      voyage
+        ? 'test-results/Voyage.mp4'
+        : finale
+          ? 'test-results/Lanterns.mp4'
+          : 'test-results/Tide.mp4',
     ],
     { input: Buffer.from(b64.split(',')[1], 'base64') },
   )

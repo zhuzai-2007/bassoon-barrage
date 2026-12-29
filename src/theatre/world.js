@@ -1,3 +1,4 @@
+import { logSignals, finalSolo } from './return.js'
 import { followExchange } from './exchange.js'
 import { keyMotion, newKeys } from './woodwind.js'
 import { faceStage, ride, atLift, onDeck, travelLift, deckHeight } from './gallery.js'
@@ -90,6 +91,7 @@ export function theatre() {
     absorb: false,
     drape: 0,
     festival: -10,
+    finale: null,
     tuning: null,
     listen: null,
     scope: false,
@@ -351,6 +353,7 @@ export function step(w, input, r = null) {
     followTempo(r, input, visible, dt)
     const beat = r.beat
     perform(r, dt, pitch, visible, voice?.v)
+    logSignals(r, pitch, dt)
     if (r.trade) {
       const line = followExchange(w, r, pitch, dt, beat)
       if (line) say(w, line)
@@ -364,6 +367,8 @@ export function step(w, input, r = null) {
   w.gesture = approach(w.gesture, r?.answer ? r.reply : 1, 2.5)
   const oldVoices = w.voices
   w.voices = r ? [...r.voices] : []
+  if (r || w.tuning || w.voyage) w.finale = null
+  else finalSolo(w, second.voice)
   practiceTones(w)
   if (!r && !w.tuning && input.test) w.voices[input.test.voice] = input.test
   w.voices[0] = voice

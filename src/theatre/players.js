@@ -1,3 +1,4 @@
+import { lantern } from './return.js'
 import { strokePose } from './percussion.js'
 import { byVoice } from './seating.js'
 import { localPlayer, stations, stationIndex, holdTime } from './tuning.js'
@@ -80,7 +81,8 @@ export function cast(scene, software) {
       const join = (col, a, b, r) => line(col, at(...a), at(...b), r * scale)
       const state = w.people[i],
         cheering = spectator && state.clap >= 0,
-        wave = spectator && !cheering ? waveAt(state, w.time) : 0,
+        lamp = spectator ? lantern(w, i) : null,
+        wave = lamp?.lift ?? (spectator && !cheering ? waveAt(state, w.time) : 0),
         surprise = spectator ? startle(state, w.time) : 0,
         gaze = spectator && state.gaze
       const turn = gaze
@@ -225,6 +227,15 @@ export function cast(scene, software) {
           else
             for (let j = 0; j < 2; j++)
               hands[j] = [(j ? -1 : 1) * 0.28, hip + 0.14 + 0.88 * surprise, 0.29]
+        } else if (lamp) {
+          const px = lamp.px
+          const py = hip + lamp.py
+          hands[0] = [px, py, 0.31]
+          const r = lamp.radius
+          ball(lamp.colour, px, py + 1.53 * r, 0.32, r, r * 1.28, r)
+          ball(0xfff3ce, px, py + 1.55 * r, 0.32 + r * 0.89, 0.48 * r, 0.73 * r, 0.25 * r)
+          for (const h of [0.31, 2.79])
+            put('rod', gold, ...at(px, py + h * r, 0.32), 0.63 * r, 0.26 * r, 0.63 * r)
         } else if (wave > 0) {
           const px = 0.16 + wave * (0.18 + 0.08 * Math.sin(9 * (w.time - state.wave)))
           const py = hip + 0.14 + 1.16 * wave

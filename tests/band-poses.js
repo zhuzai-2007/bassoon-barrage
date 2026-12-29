@@ -1,3 +1,4 @@
+import { sendLights } from '../src/theatre/return.js'
 import { chromium } from 'playwright'
 import { build } from 'esbuild'
 import { mkdir } from 'node:fs/promises'
@@ -53,6 +54,14 @@ try {
     w,
   )
   await page.screenshot({ path: 'test-results/bow-' + backend + '.png' })
+  w.listen = null
+  sendLights(w, [48, 55, 52, 57, 53, 50, 59])
+  while (w.time < w.finale.start + 5.7) step(w, {})
+  await page.evaluate(
+    (w) => window.draw({ w, shot: 4, yaw: 0.49, elevation: 0.38, zoom: 7.3, size: [960, 600, 1] }),
+    w,
+  )
+  await page.screenshot({ path: 'test-results/lights-' + backend + '.png' })
   if (errors.length) throw Error(errors.join('\n'))
 } finally {
   await browser.close()

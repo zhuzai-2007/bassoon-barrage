@@ -1,3 +1,4 @@
+import { closingTheme, sendLights } from './return.js'
 import { exchange } from './exchange.js'
 import { incidentRecorder, incidentViewer } from './replay.js'
 import { booklet } from './programme.js'
@@ -447,7 +448,19 @@ $('retry').onclick = () => {
   run.nextPlan = retry.plan
   run.choice = retry.choice
 }
+let lastTheme = null
+$('sendLights').onclick = () => {
+  if (paused || run || world.tuning || world.voyage || !lastTheme) return
+  clear(true)
+  sendLights(world, lastTheme)
+  switchView(4)
+  $('review').hidden = true
+  world.message = '老秦　「港口朝剧院亮了七盏灯。今晚，轮到剧院回答了。」'
+  world.until = world.finale.start + 2
+}
 function finish() {
+  lastTheme = closingTheme(run)
+  $('sendLights').hidden = !lastTheme
   const { right, miss, wrong, over, bars, entries, score } = run
   const total = right + miss + wrong,
     most = bars.reduce((a, b, i) => (b > (bars[a] || 0) ? i : a), 0)
@@ -462,6 +475,9 @@ function finish() {
     $('retry').textContent =
       '慢练第 ' + (retry.score.first + 1) + '–' + (retry.score.first + 2) + ' 小节'
   $('report').textContent =
+    (score.personal && !score.practice
+      ? '航灯 ' + run.signals.toString(2).replaceAll('0', '').length + '/7 · '
+      : '') +
     (score.practice ? '慢练 · ' : '') +
     (total ? '音高吻合 ' + Math.round((100 * right) / total) + '%' : '尚未进入分谱') +
     ' · 错音 ' +
@@ -812,7 +828,12 @@ function panel() {
     $('roster').textContent =
       ((run.locked ? run.plan : run.nextPlan) ? 'B' : 'A') +
       ' · ' +
-      ['雾中', '离岸', '逆流', '潮顶'][Math.floor(first / 16)] +
+      (score.personal && !score.practice
+        ? '航灯 ' +
+          Array.from({ length: 7 }, (_, i) => (run.signals & (1 << i) ? '◆' : String(i + 1))).join(
+            '',
+          )
+        : ['雾中', '离岸', '逆流', '潮顶'][Math.floor(first / 16)]) +
       '　' +
       count +
       ' 席发声　' +

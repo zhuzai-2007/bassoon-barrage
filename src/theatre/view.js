@@ -317,6 +317,10 @@ export function renderer(canvas, backend = 'auto') {
       camera.position.set(3.6, 3.28, 5.21)
       camera.lookAt(0.46, 1.35, 10.26)
     }
+    if (shot === 4 && w.finale) {
+      camera.position.set(0, 4.7, 1.17)
+      camera.lookAt(0, 1.93, 11.48)
+    }
     if (shot === 5) {
       const local = (x, y, z) => new V(x, y, z).applyQuaternion(b.p.quaternion).add(b.p.position)
       camera.position.copy(local(1.13, 1.86 + 0.53 * w.stand, 3.08))
