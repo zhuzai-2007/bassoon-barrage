@@ -954,6 +954,58 @@
         gap: 2px;
       }
     }
+    #filmMarks {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      filter: drop-shadow(0 1px 3px #161022);
+    }
+    #filmMarks[hidden] {
+      display: none;
+    }
+    #incident {
+      margin: auto auto 5vh;
+      padding: 16px 24px;
+      width: min(720px, 92vw);
+      background: #100f1df2;
+    }
+    #incident::backdrop {
+      background: linear-gradient(transparent 48%, #0b101ba8);
+    }
+    #incident div {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    #filmInfo {
+      margin-left: auto;
+      font-variant-numeric: tabular-nums;
+    }
+    #filmTime {
+      width: 100%;
+      margin: 12px 0;
+      accent-color: #f1cc8d;
+      cursor: ew-resize;
+    }
+    #filmExit {
+      margin-left: auto;
+    }
+    #filmTitle {
+      color: #f1cc8d;
+    }
+    body:has(#incident[open])
+      :is(header, section, aside, footer, #controls, #msg, #map, #seatPanel, #soundcheck) {
+      display: none;
+    }
+    #watchHit {
+      font-size: 12px;
+      color: #ffd18a;
+      padding: 2px 8px;
+      margin: 4px 0;
+    }
   </style>
   <canvas id="stage" tabindex="0"></canvas>
   <header>
@@ -1007,7 +1059,7 @@
       <select id="section" aria-label="声部"></select
       >　<span id="audition">I 试音 · * 合成音色</span>
     </p>
-    <small id="stats"></small>
+    <small id="stats"></small><button hidden id="watchHit">现场回看 · `</button>
     <small id="route"></small>
     <small id="tickets"></small>
     <button id="guide">剧院平面图 · P</button>
@@ -1033,6 +1085,22 @@
     ><button id="salute" hidden>看观众</button><button id="dismiss">收起</button>
   </aside>
   <div id="msg"></div>
+  <svg id="filmMarks" hidden aria-hidden="true" stroke-width="2">
+    <line id="filmLink" stroke="#fff" stroke-dasharray="4 4" />
+    <circle id="filmHead" r="10" stroke="#75fff2" fill="#104441a8" />
+    <circle id="filmArm" r="10" stroke="#ffb274" fill="#762e14bd" />
+  </svg>
+  <dialog id="incident" aria-labelledby="filmTitle">
+    <div><strong id="filmTitle"></strong><small id="filmInfo"></small></div>
+    <small id="filmVerdict"></small> <small style="color: #75fff2">◎ 巴松手头部</small>
+    <small style="color: #ffb274">◎ 长号接触点</small>
+    <input type="range" id="filmTime" aria-label="回看时间" min="0" step="1" />
+    <div>
+      <button id="filmPlay">慢放</button><button id="filmContact">接触瞬间</button
+      ><button id="filmAngle">侧面 · 切换</button
+      ><button id="filmExit" class="go">回到现场 · Esc</button>
+    </div>
+  </dialog>
   <dialog id="booklet" aria-labelledby="bookTitle">
     <div class="headpiece">
       <div>

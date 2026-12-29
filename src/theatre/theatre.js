@@ -1,3 +1,4 @@
+import { incidentRecorder, incidentViewer } from './replay.js'
 import { booklet } from './programme.js'
 import { restoreSigns } from './dedications.js'
 import { atLift } from './gallery.js'
@@ -205,6 +206,21 @@ bench.oncancel = (e) => {
   e.preventDefault()
   closeBench(false)
 }
+const film = incidentRecorder()
+const viewer = incidentViewer(() => {
+  viewer.hide()
+  clear()
+  paused = false
+  last = ctx.currentTime
+  acc = 0
+  canvas.focus()
+})
+$('watchHit').onclick = () => {
+  if (!audio || paused || !film.last || document.querySelector('dialog[open]')) return
+  clear()
+  paused = true
+  viewer.show(film.last)
+}
 const readBook = booklet(world, pause)
 function pause() {
   if (!audio) return
@@ -300,6 +316,7 @@ $('level').onclick = () => {
 $('shot').onclick = () => switchView(shot >= 5 ? 0 : (shot + 1) % views.length)
 window.onkeydown = (e) => {
   if (!audio || e.target instanceof HTMLSelectElement || e.metaKey || e.altKey || e.ctrlKey) return
+  if (viewer.opened) return
   if (request.open || parts.open || $('booklet').hasAttribute('open')) return
   const code = e.code
   if (bench.open) {
@@ -313,6 +330,7 @@ window.onkeydown = (e) => {
     return
   }
   if (paused || e.repeat) return
+  if (code === 'Backquote' && film.last) return $('watchHit').click()
   if (code === 'Space') e.preventDefault()
   if (code === 'Digit0') return $('listen').click()
   if (shot === 6 && code.startsWith('Arrow')) {
@@ -508,6 +526,7 @@ function beginRehearsal(score) {
   canvas.focus()
 }
 function panel() {
+  $('watchHit').hidden = !film.last
   tuner(world)
   showSeat()
   $('tour').hidden = !!run || !!world.voyage || !!world.gallery || !!world.elevator
@@ -803,6 +822,7 @@ function pulse() {
   }
   while (acc >= dt) {
     step(world, input, run)
+    film.record(world)
 
     stepSeat = false
     acc -= dt
@@ -835,6 +855,14 @@ function pulse() {
 let benchFrame = '',
   sentAt = 0
 function submitFrame() {
+  if (viewer.opened && !busy) {
+    const frame = viewer.frame()
+    if (!frame) return
+    busy = true
+    sentAt = performance.now()
+    worker.postMessage(frame)
+    return
+  }
   // The close-up is stationary. Only the DOM meter changes while auditioning.
   const next = bench.open ? [trial.index, innerWidth, innerHeight, devicePixelRatio].join('/') : ''
   if (!busy && !paused && (!next || benchFrame !== next)) {
@@ -957,6 +985,7 @@ async function enter(id) {
     $('error').textContent = ''
     worker.onmessage = (e) => {
       if (e.data.error) return fail(e.data.error)
+      viewer.mark(e.data.markers)
       busy = false
       frame++
       // If drawing took longer than one display interval, feed the idle worker

@@ -192,17 +192,18 @@ export function arm(slide, tuck = 0) {
   const [x, y, z] = elbowLocal(slide, tuck)
   return [brass.x - z, 0.78 + y, brass.z + x]
 }
-function distances(w, slide = w.slide) {
-  const [x, y, z] = head(w),
-    e = arm(slide, w.tuck)
+export function contactPoints(w, slide = w.slide) {
+  const h = head(w)
   return [
-    Math.hypot(
-      x - brass.x + 0.215,
-      y - 1.791,
-      z - clamp(z, brass.z + 0.507, brass.z + 1.608 + 1.134 * slide),
-    ) - 0.38,
-    Math.hypot(x - e[0], y - e[1], z - e[2]) - 0.45,
+    h,
+    [brass.x - 0.215, 1.791, clamp(h[2], brass.z + 0.507, brass.z + 1.608 + 1.134 * slide)],
+    arm(slide, w.tuck),
   ]
+}
+export function distances(w, slide = w.slide) {
+  const [h, rail, elbow] = contactPoints(w, slide)
+  const gap = (p) => Math.hypot(h[0] - p[0], h[1] - p[1], h[2] - p[2])
+  return [gap(rail) - 0.38, gap(elbow) - 0.45]
 }
 const approach = (v, t, rate) => v + clamp(t - v, -rate * dt, rate * dt)
 export function step(w, input, r = null) {
@@ -286,7 +287,12 @@ export function step(w, input, r = null) {
       if (i) w.elbows++
       else w.hits++
       if (impact) w.shock = 0.45
-      say(w, (i ? '右肘' : '滑管') + (impact ? '撞到了巴松手，吹奏中断。' : '轻轻擦过。'))
+      say(
+        w,
+        (i ? '右肘' : '滑管') +
+          (impact ? '撞到了巴松手，吹奏中断。' : '轻轻擦过。') +
+          '　按 ` 回看',
+      )
       audience.forEach((p, j) => {
         if (p.z > w.z && Math.abs(p.x - w.x) < 5 * (p.z - w.z) && !blocked(w, p)) {
           w.people[j].hit = i ? 'elbow' : 'rail'

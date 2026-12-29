@@ -11,7 +11,7 @@ import { rasterizer, needsCPU } from './raster.js'
 import { reedCase } from './cane.js'
 import * as T from 'three'
 import { musician, bassoon, trombone } from '../../public/stage.js'
-import { brass, floor, elbowLocal } from './world.js'
+import { brass, floor, elbowLocal, contactPoints } from './world.js'
 import { batch, hall, partition, stands } from './hall.js'
 import { cast } from './players.js'
 
@@ -83,7 +83,20 @@ export function renderer(canvas, backend = 'auto') {
   const frustum = new T.Frustum(),
     projection = new T.Matrix4()
   let width, height
-  return ({ w, yaw, elevation, zoom, size, bench, selected, audition, host, shot = 0 }) => {
+  return ({
+    w,
+    yaw,
+    elevation,
+    zoom,
+    size,
+    bench,
+    selected,
+    audition,
+    replay,
+    contact,
+    host,
+    shot = 0,
+  }) => {
     const start = performance.now()
     if (width !== size[0] || height !== size[1]) {
       ;[width, height] = size
@@ -204,7 +217,7 @@ export function renderer(canvas, backend = 'auto') {
       .applyAxisAngle(axis, -0.78)
     baton.quaternion.setFromUnitVectors(axis, direction)
     baton.position.copy(hand).addScaledVector(direction, 0.36)
-    const close = w.sharing && w.sit ? 1 - w.stand : 0
+    const close = replay ? 1 : w.sharing && w.sit ? 1 - w.stand : 0
     zoom *= 1 - 0.47 * close
     yaw += 0.29 * close
     elevation += 0.25 * close
@@ -373,14 +386,23 @@ export function renderer(canvas, backend = 'auto') {
     drapes.end()
     drawFoyer(frustum)
     drawBoat(w)
-    draw(w, frustum, camera.position, audition)
+    draw(w, frustum, camera.position, replay ? 6 : audition)
     if (illuminate) illuminate(scene, w)
     else scene.userData.performance = w
     const prepared = performance.now()
     engine.render(scene, camera)
     const submitted = performance.now()
     if (software && gl) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
+    let markers
+    if (contact != null) {
+      const points = contactPoints(w)
+      markers = [points[0], points[contact + 1]].map((p) => {
+        const v = new T.Vector3(...p).project(camera)
+        return [(1 + v.x) * 50, (1 - v.y) * 50]
+      })
+    }
     return {
+      markers,
       software,
       cpu,
       prepare: prepared - start,
