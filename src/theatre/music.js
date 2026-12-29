@@ -29,6 +29,13 @@ export const bankFor = byVoice.map((s) => s.instrument)
 export const titles = ['巴松', '长笛', '双簧管', '单簧管', '圆号', '小号', '长号', '大号']
 export const groups = ['独奏', '木管', '铜管', '全体']
 export const scale = [0, 2, 4, 5, 7, 9, 11]
+export function trialNote(voice, m) {
+  const slide = bankFor[voice].toLowerCase().includes('trombone')
+    ? (positions(m)[0] - 1) / 6
+    : undefined
+  // Keep blowing through a slide change within a single harmonic.
+  return { voice, m, at: 0, slide, id: 'test' + (m + 6 * (slide ?? 0)) }
+}
 export function keyPitch(key, shift) {
   const i = 'ZXCVBNM'.indexOf(key.slice(3))
   if (/^Key[ZXCVBNM]$/.test(key)) return 36 + scale[i]

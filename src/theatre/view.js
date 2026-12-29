@@ -329,7 +329,7 @@ export function renderer(canvas, backend = 'auto') {
     }
     if (audition != null && !host && !bench) {
       const { x, y: base, z, name } = byVoice[audition]
-      const a = Math.atan2(-x, 6.2 - z)
+      const a = byVoice[audition].bearing
       const flute = name === 'flute' || name === 'piccolo'
       const place = (u, y, v) =>
         new V(
@@ -337,8 +337,21 @@ export function renderer(canvas, backend = 'auto') {
           base + y,
           z + v * Math.cos(a) - u * Math.sin(a),
         )
-      camera.position.copy(place(flute ? 0.69 : -0.84, 2.12, 1.85))
+      const drum = name === 'percussion'
+      const slide = name.toLowerCase().includes('trombone')
+      camera.position.copy(
+        drum ? place(-1.67, 2.45, 2.55) : place(flute ? 0.69 : -0.84, 2.12, 1.85),
+      )
       camera.lookAt(place(flute ? -0.33 : 0.02, flute ? 1.52 : 1.34, 0.42))
+      if (slide) {
+        if (audition === 6) {
+          camera.position.set(x + 2.83, 2.53, z + 1.9)
+          camera.lookAt(x - 0.2, 1.55, z + 1.08 + 0.59 * w.slide)
+        } else {
+          camera.position.copy(place(2.63, 3.48, 2.44))
+          camera.lookAt(place(0, 1.52, 1.1 + 0.59 * w.slides[audition]))
+        }
+      }
     }
     const seat = ear(w)
     if (seat) {

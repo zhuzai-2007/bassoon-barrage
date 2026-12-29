@@ -57,6 +57,8 @@ export const seats = rows.flatMap((row, j) =>
         x,
         z,
         y: stageHeight(x, z),
+        // Point the rails between the two staggered chairs ahead.
+        bearing: name.toLowerCase().includes('trombone') ? 0 : Math.atan2(-x, 6.2 - z),
         name,
         voice,
         part,

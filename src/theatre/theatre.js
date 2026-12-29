@@ -18,6 +18,7 @@ import { atBench, restore, reeds } from './reeds.js'
 import { solo, dt, theatre, step, interact, blocked, atStool, stool } from './world.js'
 import {
   nocturne,
+  trialNote,
   groups,
   keyPitch,
   keyName,
@@ -350,11 +351,14 @@ window.onkeydown = (e) => {
     keys.has('KeyI') &&
     !run &&
     !world.tuning &&
-    controlsFor(+section.value) &&
+    byVoice[+section.value].section !== 4 &&
     (code === 'ArrowUp' || code === 'ArrowDown')
   ) {
     e.preventDefault()
-    auditionOffset = Math.max(-5, Math.min(5, auditionOffset + (code === 'ArrowUp' ? 1 : -1)))
+    auditionOffset = Math.max(
+      byVoice[+section.value].name === 'bassTrombone' ? -1 : -5,
+      Math.min(5, auditionOffset + (code === 'ArrowUp' ? 1 : -1)),
+    )
     return
   }
   if (code === 'Digit9') return $('tour').click()
@@ -622,15 +626,20 @@ function panel() {
   if (!run) canvas.dataset.tempo = ''
   const audition = +section.value
   const keyDisplay =
-    !run && !world.tuning && !world.voyage && keys.has('KeyI') && controlsFor(audition)
+    !run && !world.tuning && !world.voyage && keys.has('KeyI') && byVoice[audition].section !== 4
   $('audition').textContent = keyDisplay
     ? '实音 ' + label(auditions.get(audition).pitch + auditionOffset) + ' · ↑↓ 半音'
     : 'I 试音 · * 合成音色'
-  canvas.dataset.pads = keyDisplay
-    ? controlsFor(audition)
-        .map((n) => Math.round(n))
-        .join('')
-    : ''
+  canvas.dataset.pads =
+    keyDisplay && controlsFor(audition)
+      ? controlsFor(audition)
+          .map((n) => Math.round(n))
+          .join('')
+      : ''
+  if (keyDisplay && !controlsFor(audition)) {
+    const position = 1 + 6 * world.slides[audition]
+    $('audition').textContent += ' · ' + position.toFixed(1) + ' 把位'
+  }
   if (keyDisplay && world.valves[audition]) {
     const fingers = Array.from(canvas.dataset.pads, (p, i) =>
       p === '1' ? String(i + 1) : '',
@@ -846,7 +855,7 @@ function pulse() {
   const key = held.at(-1),
     voice = +section.value
   const demo = !run && !world.tuning && !world.voyage && keys.has('KeyI')
-  const pitch = auditions.get(voice).pitch + (controlsFor(voice) ? auditionOffset : 0)
+  const pitch = auditions.get(voice).pitch + (byVoice[voice].section !== 4 ? auditionOffset : 0)
   const input = {
     x:
       +(keys.has('KeyD') || keys.has('ArrowRight')) -
@@ -864,7 +873,7 @@ function pulse() {
     id: key?.id,
     duck: keys.has('Space'),
     sit: stepSeat || keys.has('KeyE'),
-    test: demo ? { voice, m: pitch, id: 'test' + pitch, at: 0 } : null,
+    test: demo ? trialNote(voice, pitch) : null,
   }
   while (acc >= dt) {
     step(world, input, run)
@@ -918,13 +927,7 @@ function submitFrame() {
     worker.postMessage({
       shot,
       audition:
-        !shot &&
-        !run &&
-        !world.tuning &&
-        !world.voyage &&
-        world.z < 18 &&
-        keys.has('KeyI') &&
-        controlsFor(+section.value)
+        !shot && !run && !world.tuning && !world.voyage && world.z < 18 && keys.has('KeyI')
           ? +section.value
           : null,
       bench: bench.open,

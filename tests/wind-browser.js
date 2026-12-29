@@ -77,6 +77,25 @@ try {
     await page.waitForFunction(() => !document.querySelector('canvas').dataset.pads)
     assert.equal(await page.locator('#stage').getAttribute('data-z'), z)
   }
+  for (const [voice] of auditions) {
+    const s = byVoice[voice],
+      name = s.instrument
+    if (newKeys(s) || newValves(s)) continue
+    await page.selectOption('#section', String(voice))
+    await page.keyboard.down('i')
+    if (s.section !== 4) {
+      await page.keyboard.press('ArrowDown')
+      const pos = voice === 6 ? '2.0' : '7.0'
+      await page.waitForFunction(
+        (pos) => document.getElementById('audition').textContent.includes(pos + ' 把位'),
+        pos,
+        { timeout: 3000 },
+      )
+    }
+    await page.waitForTimeout(430)
+    await page.screenshot({ path: 'test-results/keys-' + name + '.png' })
+    await page.keyboard.up('i')
+  }
   assert.deepEqual(errors, [])
   console.log(played.join(' · '))
 } finally {

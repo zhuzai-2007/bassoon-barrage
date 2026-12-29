@@ -1,3 +1,5 @@
+import { strokePose } from './percussion.js'
+import { byVoice } from './seating.js'
 import { localPlayer, stations, stationIndex, holdTime } from './tuning.js'
 import { Group, Vector3 } from 'three'
 import { bassoon } from '../../public/stage.js'
@@ -41,7 +43,12 @@ export function cast(scene, software) {
     shadow(w.x, w.y, w.z, 1.42, 1.24)
     function person(i, seat, spectator) {
       const { x, z, name, voice } = seat
-      if (audition != null && voice !== audition && Math.hypot(camera.x - x, camera.z - z) < 1.55)
+      if (
+        audition != null &&
+        voice !== audition &&
+        Math.hypot(camera.x - x, camera.z - z) <
+          (byVoice[audition].name.toLowerCase().includes('trombone') ? 2.34 : 1.55)
+      )
         return
       if (!frustum.intersectsSphere({ center: { x, y: (seat.y || 0) + 1, z }, radius: 1.85 }))
         return
@@ -56,7 +63,7 @@ export function cast(scene, software) {
           ? Math.PI + Math.atan2(x, 6)
           : spectator
             ? Math.PI
-            : Math.atan2(-x, 6.2 - z)
+            : seat.bearing
       const ca = Math.cos(angle),
         sa = Math.sin(angle),
         y = seat.y || 0
@@ -183,7 +190,7 @@ export function cast(scene, software) {
           )
         const k = [
           d * 0.136,
-          seat.standing || seat.coat ? 0.53 : hip - 0.51 * rise,
+          seat.standing || seat.coat || percussion ? 0.53 : hip - 0.51 * rise,
           seat.standing || seat.coat || percussion ? 0.09 : 0.364 - 0.23 * rise,
         ]
         join(ink, [d * 0.136, hip, 0], k, 0.11)
@@ -252,7 +259,7 @@ export function cast(scene, software) {
         const disk = (col, y, r, h) =>
           put('rod', col, ...at(0, y, 0.56), scale * r, scale * h, scale * r)
         const top = [1.03, 1.16, 1.32, 1.39][part]
-        if (part !== 3) {
+        if (part === 1 || part === 2) {
           disk(silver, 0.56, 0.025, 1.1)
           for (let k = 0; k < 3; k++)
             join(
@@ -262,10 +269,32 @@ export function cast(scene, software) {
               0.018,
             )
         }
-        if (part < 2) {
-          const radius = part ? 0.275 : 0.46,
-            height = part ? 0.19 : 0.54
-          disk(part ? silver : oak, top - height / 2, radius, height)
+        if (part === 0) {
+          // Pivot stand and two skins. Local cylinder axis points along the shell.
+          const wheel = (col, z, r, h) =>
+            put('rod', col, ...at(0, 1.1, z), scale * r, scale * h, scale * r, Math.PI / 2, angle)
+          wheel(0x753423, 0.715, 0.475, 0.46)
+          for (const d of [-1, 1]) {
+            wheel(0xb96a2f, 0.715 + d * 0.224, 0.5, 0.048)
+            wheel(paper, 0.715 + d * 0.245, 0.453, 0.018)
+            const x = 0.54 * d
+            join(ink, [x, 0.07, 0.715], [x, 1.1, 0.715], 0.033)
+            join(silver, [x, 1.1, 0.715], [0.45 * d, 1.1, 0.715], 0.052)
+            join(ink, [x, 0.065, 0.36], [x, 0.065, 1.07], 0.026)
+            for (const z of [0.36, 1.07]) ball(ink, x, 0.045, z, 0.051, 0.052, 0.051)
+          }
+          for (let k = 0; k < 12; k++) {
+            const a = (k * Math.PI) / 6,
+              x = 0.487 * Math.sin(a),
+              y = 1.1 + 0.487 * Math.cos(a)
+            join(silver, [x, y, 0.47], [x, y, 0.963], 0.012)
+            ball(gold, x, y, 0.963, 0.021, 0.021, 0.021)
+          }
+          hands[1] = [0.33, 1.35, 0.427]
+        } else if (part === 1) {
+          const radius = 0.275,
+            height = 0.19
+          disk(silver, top - height / 2, radius, height)
           for (const y of [top, top - height]) disk(gold, y, radius + 0.014, 0.033)
           disk(paper, top + 0.012, radius, 0.016)
           for (let k = 0; k < 8; k++) {
@@ -287,21 +316,17 @@ export function cast(scene, software) {
           ball(gold, 0, top + 0.012, 0.56, 0.1, 0.045, 0.1)
           disk(ink, top + 0.068, 0.028, 0.056)
         } else {
-          hands[1] = [-0.12, 1.72, 0.5]
+          hands[1] = [0.08, 1.72, 0.5]
           join(ink, hands[1], [0, 1.62, 0.56], 0.008)
           for (const d of [-1, 1]) join(silver, [0, 1.62, 0.56], [d * 0.18, 1.31, 0.56], 0.013)
           join(silver, [-0.18, 1.31, 0.56], [0.14, 1.31, 0.56], 0.013)
         }
         for (let j = 0; j < (part === 1 ? 2 : 1); j++) {
-          const d = j ? -1 : 1
-          const rise = j === side ? 1 - Math.exp(-age * 12) : 1
-          const prep = part === 1 && j === side ? 0 : w.lifts[voice]
-          const up = rise * (0.21 + prep * 0.21)
-          const tip = [d * (part === 3 ? 0.13 : part === 2 ? 0.26 : 0.08), top + 0.04 + up, 0.56]
-          hands[j] = [d * 0.23, top + 0.18 + up * 0.45, 0.24]
-          join(part === 3 ? silver : oak, hands[j], tip, 0.017)
-          if (part !== 3)
-            ball(paper, ...tip, part ? 0.026 : 0.065, part ? 0.026 : 0.065, part ? 0.026 : 0.065)
+          const { handAt, tip } = strokePose(part, j, side, age, w.pickup[voice])
+          hands[j] = handAt
+          join(part === 3 ? silver : oak, handAt, tip, part === 3 ? 0.009 : 0.014)
+          const rad = [0.065, 0.024, 0.033, 0.011][part]
+          ball(part === 3 ? silver : paper, ...tip, rad, rad, rad)
         }
       } else {
         const lift = w.lifts[voice] || 0,
@@ -579,6 +604,12 @@ export function cast(scene, software) {
                   0.084,
                 ]
               : [d * 0.31, neck - 0.44, 0.13]
+        if (!j && (name === 'trombone' || name === 'bassTrombone')) {
+          const reach = w.slides[voice]
+          elbow[0] = -0.32 + 0.17 * reach
+          elbow[1] = neck - 0.43 + 0.31 * reach
+          elbow[2] = 0.24 + 0.48 * reach
+        }
         if (!j && wave && !surprise) {
           elbow[0] += 0.096 * wave
           elbow[1] += 0.615 * wave

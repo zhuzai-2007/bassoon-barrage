@@ -115,6 +115,7 @@ export function theatre() {
     slide: 0,
     slides: Array(seats.length).fill(0),
     strikes: Array(seats.length).fill(-1),
+    pickup: Array(seats.length).fill(Infinity),
     strikeSide: Array(seats.length).fill(0),
     rest: 0,
     shock: 0,
@@ -270,13 +271,16 @@ export function step(w, input, r = null) {
     Math.abs(w.x - brass.x + 0.215) < (w.careful > w.time ? 1.55 : 0.49) &&
     w.z > brass.z &&
     w.z < brass.z + 3.2
-  const target = r
-    ? (r.voices[6]?.slide ?? r.prepare[6]?.slide ?? (r.beat < 0 ? 0 : w.slide))
-    : near
-      ? 0
-      : 0.46 + 0.44 * Math.sin(w.time * 1.6)
+  const testSlide = !r && !w.tuning && input.test?.voice === 6 ? input.test.slide : undefined
+  const target =
+    testSlide ??
+    (r
+      ? (r.voices[6]?.slide ?? r.prepare[6]?.slide ?? (r.beat < 0 ? 0 : w.slide))
+      : near
+        ? 0
+        : 0.46 + 0.44 * Math.sin(w.time * 1.6))
   const previous = w.slide
-  w.slide = approach(w.slide, target, r ? 1.7 : 0.8)
+  w.slide = approach(w.slide, target, r || testSlide != null ? 1.7 : 0.8)
   w.shock = Math.max(0, w.shock - dt)
   const after = distances(w)
   // Extrapolate current motion only. Never inspect a future note for a warning.
@@ -374,6 +378,9 @@ export function step(w, input, r = null) {
     else if (target != null) w.slides[i] = approach(w.slides[i], target, 1.7)
     if (n?.slide != null) w.voices[i] = { ...n, m: n.m + 6 * (n.slide - w.slides[i]) }
     if (byVoice[i].section === 4) {
+      w.pickup[i] = r?.prepare[i]
+        ? Math.max(0, ((r.prepare[i].at - r.beat) * 60) / r.tempo)
+        : Infinity
       if (n && n.at !== oldVoices[i]?.at) {
         w.strikes[i] = w.time
         w.strikeSide[i] = 1 - w.strikeSide[i]
