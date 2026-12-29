@@ -55,7 +55,11 @@ try {
   await p.keyboard.up('6')
   assert.deepEqual(await coords(), origin)
   await p.click('#rehearsal')
-  await select(55)
+  await select(88)
+  await p.click('#scope')
+  await p.waitForFunction(
+    () => document.querySelector('#scope').getAttribute('aria-pressed') === 'true',
+  )
   await p.waitForFunction(() => +document.querySelector('canvas').dataset.beat > -0.15)
   await p.keyboard.down('2')
   await p.waitForFunction(() => +document.querySelector('canvas').dataset.beat > 0.88)
@@ -68,6 +72,14 @@ try {
     null,
     { timeout: 3000 },
   )
+  await p.waitForFunction(
+    () => document.querySelector('#watching').textContent.includes('长号'),
+    null,
+    { timeout: 2400 },
+  )
+  await p.waitForTimeout(600)
+  await p.screenshot({ path: 'test-results/binoculars.png' })
+  await p.click('#scope')
   await select(76)
   await p.screenshot({ path: 'test-results/house-mid.png' })
   await p.keyboard.press('0')

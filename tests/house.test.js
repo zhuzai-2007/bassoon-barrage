@@ -62,3 +62,22 @@ test('opposite seats remember different accompanying instruments from the same m
   step(w, {}, rehearsal(ferry))
   assert.ok(w.people.every((a) => a.best == null))
 })
+
+test('a short trombone entry turns only its own listeners after their individual delays and pans the optional opera glasses', () => {
+  const w = theatre()
+  w.listen = 88
+  const initial = ear(w)
+  step(w, { test: { voice: 6, m: 53, id: 'short' } })
+  const a = w.people[88]
+  assert.equal(a.gaze.voice, -1)
+  assert.notEqual(a.gaze.start, w.people[10].gaze.start)
+  for (let i = 0; i < 88; i++) step(w, {})
+  for (const guest of w.people) assert.equal(guest.gaze.voice, guest.wish.voice === 6 ? 6 : -1)
+  assert.equal(ear(w).yaw, initial.yaw)
+  w.scope = true
+  assert.ok(Math.abs(ear(w).yaw - initial.yaw) > 0.1)
+  assert.ok(Math.abs(ear(w).gaze.x - byVoice[6].x) < 0.45)
+  for (let i = 0; i < 400; i++) step(w, {})
+  assert.equal(a.gaze.voice, -1)
+  assert.equal(ear(w).yaw, initial.yaw)
+})

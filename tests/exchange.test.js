@@ -49,6 +49,7 @@ test('a seated pair can earn a standing agreement, but silence or leaving the st
     const w = seat(),
       r = rehearsal(repertoire[1])
     interact(w)
+    w.people[0].hit = 'elbow'
     exchange(w, r)
     while (r.beat < 8) {
       const note = r.score.notes.find((n) => !n.voice && n.at <= r.beat && n.end > r.beat)
@@ -64,6 +65,8 @@ test('a seated pair can earn a standing agreement, but silence or leaving the st
     }
     assert.equal(r.duets, 1)
     assert.equal(w.partner, mode === 'play')
+    assert.equal(w.people[0].reconciled, mode === 'play')
+    assert.equal(w.people[1].reconciled, false)
     assert.equal(r.bestDuet, mode === 'silent' ? 0 : 1)
     w.careful = 0
     for (let i = 0; i < 90; i++) step(w, {})

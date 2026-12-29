@@ -247,7 +247,7 @@ export function renderer(canvas, backend = 'auto') {
     const upper = !shot && (w.gallery || w.elevator)
     const lane = !shot && !upper && Math.abs(w.x) > 9.24 && w.z < 6.4 && w.z > -7.45 && !w.tuning
     const wide = upper && !w.lookout
-    const fov = wide ? 68 : 45
+    const fov = w.scope && w.listen != null ? 23.4 : wide ? 68 : 45
     if (camera.fov !== fov) {
       camera.fov = fov
       camera.updateProjectionMatrix()
@@ -336,7 +336,8 @@ export function renderer(canvas, backend = 'auto') {
     const seat = ear(w)
     if (seat) {
       camera.position.set(seat.x, seat.y, seat.z)
-      camera.lookAt(0, 1.7, 1.6)
+      if (seat.gaze) camera.lookAt(seat.gaze.x, seat.gaze.y, seat.gaze.z)
+      else camera.lookAt(0, 1.7, 1.6)
     }
     if (host) {
       b.p.visible = false

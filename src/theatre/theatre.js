@@ -290,12 +290,17 @@ function listenAt(i) {
   switchView(6)
 }
 const showSeat = seatPanel(world, listenAt)
+$('scope').onclick = () => {
+  if (!paused && shot === 6) world.scope = !world.scope
+  canvas.focus()
+}
 $('drape').onclick = () => {
   if (!paused && shot === 6) world.absorb = !world.absorb
   canvas.focus()
 }
 $('listen').onclick = () => (shot === 6 ? switchView(0) : listenAt(selectedSeat))
 function switchView(n) {
+  if (n !== 6) world.scope = false
   world.listen = n === 6 ? selectedSeat : null
   $('seatPanel').hidden = n !== 6
   $('listen').textContent = n === 6 ? '回舞台 · 0' : '换座听 · 0'

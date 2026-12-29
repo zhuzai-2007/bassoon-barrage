@@ -34,11 +34,13 @@ export function listener(i) {
   const kind = (i * 7 + Math.floor(i / 16) * 3) % guests.length
   return {
     kind,
+    gaze: { voice: -1, x: 0, y: 1.68, z: 1.6, until: 0, solo: 0, start: 0 },
     wish: dedication(i),
     signed: false,
     replies: 0,
     wave: -10,
     hit: '',
+    reconciled: false,
     witnessed: -10,
     quality: 0,
     heard: 0,
@@ -53,6 +55,19 @@ export function listener(i) {
 }
 export function feedback(a) {
   const [role, idle, elbow, good, rough] = guests[a.kind]
+  if (a.reconciled && a.hit) {
+    return (
+      role +
+      '　「' +
+      [
+        '我记下来了。那个小弯钩原来是提醒长号收肘的。',
+        '换了谱，他才知道你躲着吹有多难。这回我给他鼓掌。',
+        '所以前面那一下，是你们俩在抢主旋律？',
+        '给右肘留的那张票，看来可以退了。',
+      ][a.kind] +
+      '」'
+    )
+  }
   if (a.signed && !a.hit) {
     const thanks = [
       [
@@ -128,5 +143,36 @@ export function curtain(people, seconds, dt) {
     a.rise = Math.max(0, Math.min(1, a.rise + dt * (target ? 2.36 : -1.86)))
     a.stood ||= a.rise === 1
     a.applauded ||= a.clap >= 0
+  }
+}
+
+// An attack draws the eye after a seat-specific delay. Latch even a short
+// triangle stroke, then linger rather than switching focus on every rest.
+export function notice(w, chairs, desks, dt) {
+  for (let i = 0; i < w.people.length; i++) {
+    const a = w.people[i],
+      seat = chairs[i],
+      voice = a.wish.voice
+    const g = a.gaze
+    if (w.voices[voice] && !w.tuning) {
+      if (g.until <= w.time) g.start = w.time + 0.095 + 0.0018 * ((i * 17) % 96)
+      g.until = w.time + 1.04 + 0.075 * (i % 7)
+    }
+    const nearby = a.attention > w.time || startle(a, w.time) > 0
+    if (w.voices[0] && w.z < 7 && w.z > -7) g.solo = w.time + 0.83
+    const musician = g.start <= w.time && w.time < g.until
+    const lead = (nearby || (!musician && g.solo > w.time)) && w.z < seat.z - 0.1 && w.z > -7
+    g.voice = lead ? 0 : musician ? voice : -1
+    const target = lead ? w : musician ? desks[voice] : null
+    const y = lead
+      ? w.y + 1.64 + 0.46 * w.stand
+      : musician && desks[voice].section === 4
+        ? 1.93
+        : 1.68
+    const ease = (old, value) =>
+      Math.abs(value - old) < 0.001 ? value : old + (value - old) * dt * (5.1 + a.kind * 0.65)
+    g.x = ease(g.x, target?.x ?? 0)
+    g.z = ease(g.z, target?.z ?? 1.6)
+    g.y = ease(g.y, y)
   }
 }

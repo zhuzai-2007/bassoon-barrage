@@ -812,6 +812,20 @@
     #seatGrid [aria-pressed='true'] {
       border-color: white;
     }
+    #seatPanel #scope {
+      font-size: 12px;
+      padding: 4px 8px;
+      margin-top: 6px;
+    }
+    #scope[aria-pressed='true'] {
+      background: #f6d49c;
+      color: #271623;
+    }
+    #watching {
+      margin-left: 8px;
+      font-size: 12px;
+      color: #fedb95;
+    }
     #seatQuote {
       margin: 9px 0 0;
       min-height: 3em;
@@ -1031,6 +1045,7 @@
     <small>上方是舞台 · 点座位或用方向键试听</small>
     <div id="seatGrid"></div>
     <small>白框 当前　金 鼓掌　青 起立　红 目击碰撞</small>
+    <button id="scope" aria-pressed="false">望远镜 · 2×</button><span id="watching"></span>
     <p id="seatQuote"></p>
     <strong id="wish"></strong>
     <small>《潮线》按 Y 选力度，吹准并让指定席位在两小节中回应。金线标记已回赠的座位。</small>

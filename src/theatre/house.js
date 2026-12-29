@@ -42,11 +42,13 @@ export function moveSeat(i, key) {
 export function ear(w) {
   const seat = audience[w.listen]
   if (!seat) return null
+  const gaze = w.scope ? w.people[w.listen].gaze : null
   return {
     x: seat.x,
     y: seat.y + 2.28 + 0.32 * w.people[w.listen].rise,
     z: seat.z + 0.02,
-    yaw: Math.atan2(seat.x, seat.z + 0.02 - 1.6),
+    gaze,
+    yaw: Math.atan2(seat.x - (gaze?.x ?? 0), seat.z + 0.02 - (gaze?.z ?? 1.6)),
   }
 }
 export function seatState(a) {
@@ -68,6 +70,10 @@ export function seatPanel(w, select) {
   return () => {
     if (w.listen == null) return
     const a = w.people[w.listen]
+    const focus = a.gaze.voice
+    $('scope').setAttribute('aria-pressed', String(w.scope))
+    $('scope').textContent = w.scope ? '收起望远镜' : '望远镜 · 2×'
+    $('watching').textContent = '目光　' + (focus < 0 ? '舞台中央' : deskName(byVoice[focus]))
     $('seatName').textContent = ticket(w.listen)
     $('seatQuote').textContent = feedback(a)
     $('wish').textContent = '点奏 · ' + inscription(a)

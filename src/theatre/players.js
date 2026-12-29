@@ -75,10 +75,10 @@ export function cast(scene, software) {
         cheering = spectator && state.clap >= 0,
         wave = spectator && !cheering ? waveAt(state, w.time) : 0,
         surprise = spectator ? startle(state, w.time) : 0,
-        watch = spectator && (state.attention > w.time || surprise > 0)
-      const turn = watch
-        ? Math.max(-1.17, Math.min(1.17, Math.atan2(x - w.x, z - w.z)))
-        : (spectator ? 0.76 * Math.atan2(x, z - 3.2) : 0) + 0.08 * Math.sin(w.time + i)
+        gaze = spectator && state.gaze
+      const turn = gaze
+        ? Math.max(-1.17, Math.min(1.17, Math.atan2(x - gaze.x, z - gaze.z)))
+        : 0.08 * Math.sin(w.time + i)
       const percussion = name === 'percussion',
         hip =
           seat.coat || seat.standing || percussion ? 0.99 : spectator ? 0.72 + 0.345 * rise : 0.6
@@ -129,7 +129,13 @@ export function cast(scene, software) {
         0.1 + Math.abs(((w.time + i * 0.47) % (3.9 + 0.073 * (i % 13))) - 0.1) * 10,
       )
       const engaged = !spectator && !!w.voices[voice]
-      const glance = engaged ? 0.003 : !spectator && w.lifts[voice] > 0.1 ? -0.022 : 0
+      const glance = gaze
+        ? Math.max(-0.022, Math.min(0.023, (gaze.y - 1.4 - y) * 0.014))
+        : engaged
+          ? 0.003
+          : !spectator && w.lifts[voice] > 0.1
+            ? -0.022
+            : 0
       if (cheering) {
         face(0x681d2e, 0, -0.139, 0.26, 0.088, 0.039 + 0.014 * Math.sin(state.clap * 3), 0.019)
         face(paper, 0, -0.121, 0.274, 0.077, 0.014, 0.013)

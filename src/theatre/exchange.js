@@ -50,6 +50,9 @@ export function followExchange(w, r, pitch, dt, beat) {
   if (quality < 0.8) return '长号手　「主旋律是有点烫手。再换两小节？」'
   r.partners = true
   w.partner = true
+  for (const guest of w.people) {
+    if (guest.hit && guest.witnessed <= w.time && guest.heard > 0) guest.reconciled = true
+  }
   if (r.score.scherzo && !r.score.coda) {
     const coda = r.score.beats
     r.score = { ...r.score, coda, beats: coda + 8, notes: [...r.score.notes, ...encore(coda)] }

@@ -17,7 +17,7 @@ import {
 } from './tuning.js'
 import { phrase, technique, moveKeys } from './technique.js'
 import { hosts, observe, restoreTickets } from './requests.js'
-import { listener, feedback, curtain } from './listeners.js'
+import { listener, feedback, curtain, notice } from './listeners.js'
 import { voiceFor } from './reeds.js'
 import { perform } from './music.js'
 const clamp = (n, a, b) => Math.max(a, Math.min(n, b))
@@ -91,6 +91,7 @@ export function theatre() {
     festival: -10,
     tuning: null,
     listen: null,
+    scope: false,
     secondKeys: Array(10).fill(0),
     breath: technique(),
     tickets: restoreTickets(null),
@@ -299,6 +300,7 @@ export function step(w, input, r = null) {
       audience.forEach((p, j) => {
         if (p.z > w.z && Math.abs(p.x - w.x) < 5 * (p.z - w.z) && !blocked(w, p)) {
           w.people[j].hit = i ? 'elbow' : 'rail'
+          w.people[j].reconciled = false
           w.people[j].witnessed = w.time + 0.09 + 0.035 * (j % 6) + 0.012 * (p.z - w.z)
           w.people[j].reaction = 0
         }
@@ -382,6 +384,7 @@ export function step(w, input, r = null) {
     w.lifts[i] = approach(w.lifts[i], w.time < w.wait[i] ? 1 : 0, 4)
     if (i !== 6 && w.lifts[i] < 0.99) w.voices[i] = null
   }
+  notice(w, audience, byVoice, dt)
   cueLights(w, r, dt)
   moveKeys(w.secondKeys, w.voices[second.voice]?.m, dt)
   if (r) {
