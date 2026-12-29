@@ -1,3 +1,4 @@
+import { followExchange } from './exchange.js'
 import { keyMotion, newKeys } from './woodwind.js'
 import { faceStage, ride, atLift, onDeck, travelLift, deckHeight } from './gallery.js'
 import { observeWishes } from './dedications.js'
@@ -100,6 +101,7 @@ export function theatre() {
     home: true,
     sit: false,
     sharing: false,
+    partner: false,
     tuck: 0,
     warn: false,
     unsafeRise: false,
@@ -259,7 +261,7 @@ export function step(w, input, r = null) {
   else w.y = approach(w.y, floor(w.z) - (w.sharing ? stool.drop * (1 - w.stand) : 0), 0.8)
   if (w.elevator || (w.gallery && !w.walk)) faceStage(w, dt)
   sail(w, dt)
-  w.tuck = approach(w.tuck, w.time < w.careful ? 1 : 0, 4)
+  w.tuck = approach(w.tuck, (w.partner && w.sharing) || w.time < w.careful ? 1 : 0, 4)
   w.duck = approach(w.duck, input.duck ? 1 : 0, input.duck ? 7 : 5)
   const near =
     Math.abs(w.x - brass.x + 0.215) < (w.careful > w.time ? 1.55 : 0.49) &&
@@ -339,7 +341,12 @@ export function step(w, input, r = null) {
   inviteSoloist(w, r, visible, dt)
   if (r) {
     followTempo(r, input, visible, dt)
+    const beat = r.beat
     perform(r, dt, pitch, visible, voice?.v)
+    if (r.trade) {
+      const line = followExchange(w, r, pitch, dt, beat)
+      if (line) say(w, line)
+    }
   }
   if (r && !r.score.practice && r.beat >= r.score.beats && r.right > 0) w.applause = w.time + 3.4
   if (r && r.beat < 0) w.applause = 0

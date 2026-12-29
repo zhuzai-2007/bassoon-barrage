@@ -43,7 +43,7 @@ try {
   await p.setViewportSize({ width: 940, height: 560 })
   for (let i = 1; i < 5; i++) {
     await p.locator('#contents button').nth(i).click()
-    assert.equal(await p.locator('#leaf .entry').count(), 4)
+    assert.equal(await p.locator('#leaf .entry').count(), i === 2 ? 6 : 4)
     assert.ok(
       await p.evaluate(
         () =>

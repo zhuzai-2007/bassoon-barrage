@@ -1,3 +1,4 @@
+import { exchange } from './exchange.js'
 import { incidentRecorder, incidentViewer } from './replay.js'
 import { booklet } from './programme.js'
 import { restoreSigns } from './dedications.js'
@@ -385,6 +386,15 @@ window.onkeydown = (e) => {
     return
   }
   if (code === 'KeyF') interact(world)
+  if (code === 'KeyG' && run && !run.score.interactive) {
+    const line = exchange(world, run)
+    if (line) {
+      world.message = line
+      world.until = world.time + 4
+      $('strip').dataset.page = ''
+    }
+    return
+  }
   const cue = { KeyQ: 1, KeyR: 2, KeyT: 3, KeyG: 0 }[code]
   if (run?.score.interactive && cue !== undefined) choose(run, cue)
   const pitch = keyPitch(code, e.shiftKey)
@@ -457,6 +467,14 @@ function finish() {
     (bars[most] && !score.interactive ? ' · 重练第 ' + (most + 1) + ' 小节' : '') +
     (world.signatures > run.startSigns
       ? ' · 收到 ' + (world.signatures - run.startSigns) + ' 张节目单'
+      : '') +
+    (run.duets
+      ? ' · 换谱 ' +
+        run.duets +
+        ' 次 · 最佳 ' +
+        Math.round(100 * run.bestDuet) +
+        '%' +
+        (run.partners ? ' · 收肘之约' : '')
       : '') +
     (world.elbows > run.startElbows
       ? ' · 右肘抢拍 ' + (world.elbows - run.startElbows) + ' 次'
@@ -580,11 +598,13 @@ function panel() {
       : world.time < world.until
         ? world.message
         : world.sharing && world.sit
-          ? world.careful > world.time
-            ? '长号收肘中 · ' + Math.ceil(world.careful - world.time) + ' 秒'
-            : world.duck > 0.9
-              ? '可以起身'
-              : '合排凳 · F 请长号收肘 · 空格低头'
+          ? world.partner
+            ? '收肘之约 · 长号手给你留了位置'
+            : world.careful > world.time
+              ? '长号收肘中 · ' + Math.ceil(world.careful - world.time) + ' 秒'
+              : world.duck > 0.9
+                ? '可以起身'
+                : '合排凳 · F 请长号收肘 · 空格低头'
           : atStool(world)
             ? 'E 坐上合排凳 · 选一首二重奏'
             : ''
@@ -697,6 +717,14 @@ function panel() {
   const { beat, score, locked, answer, choice, held: duration } = run,
     first = Math.max(0, Math.floor(beat / 4) * 4),
     strip = $('strip')
+  if (!score.interactive) {
+    const t = run.trade
+    $('help').textContent = t
+      ? (beat < t.start
+          ? '第 ' + (t.start / 4 + 1) + ' 小节换谱'
+          : '交换中 · ' + Math.ceil(t.end - beat) + ' 拍后换回') + '　·　吹准八成，约定收肘'
+      : '合排凳 G 交换两小节　·　F 收肘　·　⇧ 高八度'
+  }
   const written = score.interactive && notation
   $('readPart').hidden = !score.interactive
   $('readPart').textContent = written ? '键位 · P' : '五线谱 · P'

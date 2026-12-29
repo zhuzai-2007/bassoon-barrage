@@ -72,9 +72,30 @@ try {
   await p.waitForFunction((n) => +document.querySelector('#stage').dataset.beat > +n, stopped)
   await p.keyboard.press('f')
   await p.waitForFunction(() => +document.getElementById('stage').dataset.tuck === 1)
+  await p.keyboard.press('g')
+  await p.waitForFunction(() => document.querySelector('#help').textContent.includes('换谱'))
+  await p.screenshot({ path: 'test-results/exchange.png' })
+  await p.evaluate(async () => {
+    let held = ''
+    const help = document.querySelector('#help')
+    const started = performance.now()
+    while (!help.textContent.includes('合排凳')) {
+      if (performance.now() - started > 18000) throw Error('missed exchange end')
+      const key = document.querySelector('#strip .on')?.firstChild?.textContent || ''
+      const next = key === '⇧1' ? 'KeyL' : /^[1-7]$/.test(key) ? 'Digit' + key : ''
+      if (held !== next) {
+        if (held) window.dispatchEvent(new KeyboardEvent('keyup', { code: held }))
+        if (next) window.dispatchEvent(new KeyboardEvent('keydown', { code: next }))
+        held = next
+      }
+      await new Promise(requestAnimationFrame)
+    }
+    if (held) window.dispatchEvent(new KeyboardEvent('keyup', { code: held }))
+  })
   await p.click('#rehearsal')
   console.log(await p.textContent('#report'))
   assert.match(await p.textContent('#report'), /右肘抢拍 1 次/)
+  assert.match(await p.textContent('#report'), /收肘之约/)
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

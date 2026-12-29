@@ -87,7 +87,7 @@ export const repertoire = [
   tide,
 ]
 for (const score of repertoire) markSlides(score)
-function markSlides(score) {
+export function markSlides(score) {
   const previous = new Map()
   for (const note of score.notes)
     if (byVoice[note.voice].name.toLowerCase().includes('trombone')) {
@@ -164,6 +164,10 @@ export function rehearsal(score, lineups = plans()) {
     entries: 0,
     drumEntries: 0,
     drums: false,
+    trade: null,
+    duets: 0,
+    bestDuet: 0,
+    partners: false,
     right: 0,
     miss: 0,
     wrong: 0,
