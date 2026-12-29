@@ -82,14 +82,16 @@ export function hall(scene, software) {
   box(0x68332e, 0, 5, -7.25, 19.2, 10, 0.5)
   box(0x321c2a, 0, 10, 2, 24, 0.3, 32)
   for (const x of [-8, -4, 0, 4, 8]) {
-    box(0x361f2e, x, 4, -6.98, 3.76, 7, 0.05)
+    box(0x123746, x, 4, -6.98, 3.76, 7, 0.05)
     for (let i = -6; i <= 6; i++) {
       const h = 3.1 + 2.35 * Math.cos(i * 0.53)
-      put('rod', i % 2 ? 0x98654c : 0xb58b61, x + i * 0.254, 1.7 + h / 2, -6.76, 0.108, h, 0.108)
+      put('rod', i % 2 ? 0xb58257 : 0xd0a473, x + i * 0.254, 1.7 + h / 2, -6.76, 0.108, h, 0.108)
       put('rod', gold, x + i * 0.254, 1.7 + h, -6.76, 0.119, 0.049, 0.119)
+      box(paper, x + i * 0.254 - 0.046, 1.7 + h / 2, -6.656, 0.02, h, 0.019)
       box(ink, x + i * 0.254, 2.09, -6.647, 0.14, 0.12, 0.03)
     }
     for (const d of [-1, 1]) box(gold, x + d * 1.84, 4, -6.85, 0.05, 7, 0.11)
+    box(0xffdf92, x, 1.62, -6.49, 3.4, 0.095, 0.08)
     box(oak, x, 1.34, -6.66, 3.58, 0.35, 0.32)
     // Each rank has a faceted crown and two vertical banks of amber lamps.
     for (const d of [-1, 1]) {
@@ -225,6 +227,20 @@ export function hall(scene, software) {
     for (const x of [-8.8, 0, 8.8]) box(paper, x, y - 0.025, z - 0.476, x ? 4 : 1, 0.04, 0.025)
   }
   box(0x681c31, 0, 0.7, 16.1125, 24, 0.3, 3.775)
+  // Marquetry follows the edge of the apron, with a clear conductor entrance.
+  for (const side of [-1, 1]) {
+    for (const z of [6.48, 6.78]) box(gold, side * 4.87, 0.008, z, 7.56, 0.01, 0.028)
+    for (let i = 0; i < 12; i++) {
+      const x = side * (1.4 + i * 0.63)
+      box(0x673228, x, 0.008, 6.63, 0.2, 0.009, 0.2, 0, Math.PI / 4)
+      box(paper, x, 0.016, 6.63, 0.09, 0.01, 0.09, 0, Math.PI / 4)
+    }
+    for (let i = 0; i < 6; i++) {
+      const x = side * (1.6 + i * 1.27)
+      box(ink, x, 0.044, 6.935, 0.48, 0.085, 0.128)
+      box(0xffdf98, x, 0.095, 6.924, 0.42, 0.041, 0.095)
+    }
+  }
   box(oak, 0, 0.12, 6.15, 2.1, 0.24, 1.5)
   box(gold, 0, 0.25, 6.88, 2.1, 0.036, 0.05)
   for (const { x, y, z } of audience) {

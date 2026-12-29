@@ -38,17 +38,19 @@ export function lightPixels(target, width, height, camera, focal, w) {
   const { pixels, depth } = target,
     e = camera.matrixWorld.elements
   const dx = e[0] / focal,
-    dz = e[2] / focal
+    dz = e[2] / focal,
+    dy = e[1] / focal
   const red = l.fade * -0.49,
     green = l.fade * -0.46,
     blue = l.fade * -0.21
   const lead = l.fade * (0.49 + 0.18 * l.lead),
-    answer = l.fade * (0.21 + 0.38 * l.answer)
+    answer = l.fade * (0.24 + 0.49 * l.answer)
   for (let row = 0, p = 0; row < height; row++) {
     const y = (height * 0.5 - 0.5 - row) / focal
-    let rx = e[4] * y - e[8] - (width * 0.5 - 0.5) * dx,
+    let ry = e[5] * y - e[9] - (width * 0.5 - 0.5) * dy,
+      rx = e[4] * y - e[8] - (width * 0.5 - 0.5) * dx,
       rz = e[6] * y - e[10] - (width * 0.5 - 0.5) * dz
-    for (let col = 0; col < width; col++, p++, rx += dx, rz += dz) {
+    for (let col = 0; col < width; col++, p++, rx += dx, ry += dy, rz += dz) {
       if (!depth[p]) continue
       const d = 1 / depth[p],
         x = e[12] + rx * d,
@@ -62,12 +64,40 @@ export function lightPixels(target, width, height, camera, focal, w) {
       const baton = Math.max(0, 1 - (x * x + (z - 6.1) * (z - 6.1)) / 7)
       const warm = lead * solo * solo + l.fade * 0.28 * baton * baton
       const fill = answer * band
+      // The pipe mouths and sconce banks have their own amber footlights.
+      let amber = 0,
+        cool = 0
+      if (z < -6.22 && z > -7.04 && Math.abs(x) < 9.75) {
+        const h = e[13] + ry * d
+        const offset = x - 4 * Math.round(x / 4)
+        const v = h - 2.34
+        amber =
+          Math.min(1, Math.max(0, h - 0.5)) *
+          l.fade *
+          (0.09 + 0.51 / (1 + v * v * 0.47)) *
+          (1 - offset * offset * 0.11)
+        cool = 0.59 * l.fade * Math.max(0, 1 - Math.abs(h - 5.6) * 0.285)
+      } else if (Math.abs(x) > 11.45 && z > -6 && z < 17.5) {
+        const h = e[13] + ry * d - 4,
+          u = z + 4.5 - 3.4 * Math.round((z + 4.5) / 3.4)
+        amber = (l.fade * 2.1) / (1 + 5 * u * u + 1.5 * h * h)
+      }
       const c = pixels[p]
       pixels[p] =
         0xff000000 |
-        Math.min(255, (c & 255) * (1 + red + warm + fill)) |
-        (Math.min(255, ((c >> 8) & 255) * (1 + green + 0.89 * warm + 0.94 * fill)) << 8) |
-        (Math.min(255, ((c >> 16) & 255) * (1 + blue + 0.44 * warm + 0.46 * fill)) << 16)
+        Math.min(255, (c & 255) * (1 + red + warm + fill + amber) + amber * 10) |
+        (Math.min(
+          255,
+          ((c >> 8) & 255) * (1 + green + 0.89 * warm + 0.94 * fill + amber * 0.77 + cool * 0.54) +
+            10 * cool,
+        ) <<
+          8) |
+        (Math.min(
+          255,
+          ((c >> 16) & 255) * (1 + blue + 0.44 * warm + 0.46 * fill + amber * 0.19 + cool * 0.6) +
+            18 * cool,
+        ) <<
+          16)
     }
   }
 }
@@ -82,25 +112,35 @@ export function stageShader() {
     shader.uniforms.uFocus = focus
     shader.uniforms.uCast = cast
     shader.vertexShader =
-      'varying vec2 vStage;\n' +
+      'varying vec3 vStage;\n' +
       shader.vertexShader.replace(
         '#include <project_vertex>',
         `
       #include <project_vertex>
-      vStage = cameraPosition.xz+vec2(dot(viewMatrix[0].xyz,mvPosition.xyz),dot(viewMatrix[2].xyz,mvPosition.xyz));
+      vStage = cameraPosition+mvPosition.xyz*mat3(viewMatrix);
     `,
       )
     shader.fragmentShader =
-      'varying vec2 vStage; uniform vec4 uFocus; uniform vec3 uCast;\n' +
+      'varying vec3 vStage; uniform vec4 uFocus; uniform vec3 uCast;\n' +
       shader.fragmentShader.replace(
         '#include <fog_fragment>',
         `
       #include <fog_fragment>
-      vec2 solo = vStage-uFocus.xy, band=vStage-uCast.xy, baton=vStage-vec2(0.,6.1);
+      vec2 solo = vStage.xz-uFocus.xy, band=vStage.xz-uCast.xy, baton=vStage.xz-vec2(0.,6.1);
       float a=max(0.,1.-dot(solo,solo)/11.), b=max(0.,1.-dot(band,band/vec2(114.,49.))), c=max(0.,1.-dot(baton,baton)/7.);
       float warm=(.49+.18*uFocus.w)*a*a+.28*c*c;
-      float fill=(.21+.38*uCast.z)*b;
-      gl_FragColor.rgb*=1.+uFocus.z*(vec3(-.49,-.46,-.21)+warm*vec3(1.,.89,.44)+fill*vec3(1.,.94,.46));
+      float fill=(.24+.49*uCast.z)*b;
+      float amber=0., cool=0.;
+      if(vStage.z< -6.22 && vStage.z> -7.04 && abs(vStage.x)<9.75){
+        float u=mod(vStage.x+2.,4.)-2., v=vStage.y-2.34;
+        amber=clamp(vStage.y-.5,0.,1.)*(.09+.51/(1.+v*v*.47))*(1.-u*u*.11);
+        cool=.59*max(0.,1.-abs(vStage.y-5.6)*.285);
+      }else if(abs(vStage.x)>11.45 && vStage.z> -6. && vStage.z<17.5){
+        float u=mod(vStage.z+6.2,3.4)-1.7, v=vStage.y-4.;
+        amber=2.1/(1.+5.*u*u+1.5*v*v);
+      }
+      gl_FragColor.rgb*=1.+uFocus.z*(vec3(-.49,-.46,-.21)+warm*vec3(1.,.89,.44)+fill*vec3(1.,.94,.46)+amber*vec3(1.,.77,.19)+cool*vec3(0.,.54,.6));
+      gl_FragColor.rgb+=uFocus.z*vec3(10.*amber,10.*cool,18.*cool)/255.;
     `,
       )
   }
